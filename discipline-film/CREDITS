@@ -1,0 +1,7 @@
+DISCIPLINE (44 s) — Swiss Motion Graphics style, made entirely in code.
+
+Typeface   Archivo (variable), Omnibus-Type — SIL Open Font License 1.1 — github.com/google/fonts/tree/main/ofl/archivo
+Voice      Kokoro TTS (kokoro-onnx, voice bf_emma) — Apache License 2.0 — github.com/thewh1teagle/kokoro-onnx
+Music      original score, numpy synthesis (music/score.py) — no samples
+Foley      procedural synthesis (mix.py, core/audio/sfx.py) — no recordings
+Style      "Swiss Motion Graphics" style prompt and tools from Lemo-Opuscar — github.com/lemomo-ai/lemo-opuscar (see its LICENSE)

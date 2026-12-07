@@ -1,0 +1,14 @@
+import { renderFilm, setLines, subs, buildEvents, texts, DUR } from './film.js';
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+await Promise.all(['500', '700', '800'].map(w => document.fonts.load(`${w} 40px Archivo`)));
+const lines = await (await fetch('lines.json')).json();
+const dur = await (await fetch('voices/dur.json')).json();
+const words = await (await fetch('voices/words_rel.json')).json();
+setLines(lines, dur, words);
+window.DUR = DUR;
+window.EV = buildEvents();
+window.SUBS = subs();
+const Q = new URLSearchParams(location.search);
+window.render = t => renderFilm(g, t, { nosub: Q.has('nosub') });
+window.TEXTS = t => { renderFilm(g, t, { nosub: Q.has('nosub') }); return texts(); };
+window.READY = true;

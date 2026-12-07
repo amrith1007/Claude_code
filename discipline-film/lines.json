@@ -1,0 +1,9 @@
+[
+ {"id": "L1", "t": 0.8,  "text": "Motivation comes and goes.", "voice": "bf_emma", "speed": 1.0},
+ {"id": "L2", "t": 8.6,  "text": "Discipline is the grid.", "voice": "bf_emma", "speed": 1.0},
+ {"id": "L3", "t": 11.6, "text": "One block a day. Same time. Same place.", "voice": "bf_emma", "speed": 1.0, "asr": "One block a day. Same time. Same place."},
+ {"id": "L4", "t": 15.4, "text": "Not when it's easy. When it's due.", "voice": "bf_emma", "speed": 1.0},
+ {"id": "L5", "t": 22.6, "text": "Miss a day? Never miss two.", "voice": "bf_emma", "speed": 1.0, "asr": "Miss a day? Never miss 2."},
+ {"id": "L6", "t": 28.6, "text": "And motivation? It comes back. It follows the work.", "voice": "bf_emma", "speed": 1.0},
+ {"id": "L7", "t": 38.6, "text": "Discipline.", "voice": "bf_emma", "speed": 0.95}
+]
