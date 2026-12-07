@@ -15,7 +15,7 @@ swell = np.clip(tt / 2.5, 0, 1) * np.clip((DUR - tt) / 1.5, 0, 1)
 pad = sum(tone(mtof(m), swell * g) for m, g in [(45, .5), (52, .35), (57, .3), (60, .22), (64, .18)])
 lift = np.clip((tt - 9.2) / 0.8, 0, 1) * np.clip((DUR - tt) / 1.5, 0, 1)
 pad += sum(tone(mtof(m), lift * g) for m, g in [(69, .14), (73, .10), (76, .10)])
-pad = lp(pad, 2500) * .05
+pad = lp(pad, 2500) * (0 if os.environ.get('NO_PAD') else .05)
 out += pad[:, None]
 
 # 2. rolling noise per ball, loudness from speed, pan from x
