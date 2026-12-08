@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elterngeld-Rechner</title>
+<meta name="claude:search" content="Ein Elterngeld-Rechner für zwei Elternteile: Bruttogehalt für jeden Monat vor der Geburt eintragen, Monate ausklammern, und nach der Geburt je Lebensmonat Elterngeld-Art, Teilzeitstunden oder Brutto wählen. Berechnet Basiselterngeld, ElterngeldPlus und Partnerschaftsbonus mit Mutterschutz-Anrechnung und Regelprüfung. Tabellarischer Aufbau ähnlich einem Elterngeldrechner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachlich und genau wie ein gutes Formular – man soll jeder Zahl trauen können.
+   IDEA: ein ausgefüllter Antragsbogen, der beim Ausfüllen sofort rechnet.
+   PICTURE: das Elterngeld beider Eltern groß im Kopfband, darunter Monatsbalken LM 1–32.
+   COLOUR and TYPE: Oxford-Blau-Band, weiße Panels, Magenta für Ronja/Ergebnis, Blau für Amrith; Red Hat.
+   LAYOUT: Kopf mit Ergebnis, dann Schritte 1–3 (Grunddaten, Einkommen vorher, Planung nachher), dann Prüfung. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1d40);--ink:light-dark(#0b1f4b,#e8ecf7);--mut:light-dark(#4d5b7c,#a9b4d0);--line:light-dark(#d9dfeb,#22325e);--band:#0b1f4b;--r:#e0115f;--a:light-dark(#2f6fd6,#7fb0ff);--warn:light-dark(#9a3b00,#ffb37a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(28px,4vw,44px)}h2{font-size:24px}h3{font-size:18px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}.top p{color:#c9d3ec;max-width:62ch;margin:0 0 1em}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:10px}
+.res div{border-top:2px solid #ffffff33;padding-top:8px}
+.res b{display:block;font:700 clamp(28px,4.5vw,48px)/1.05 "Red Hat Display";white-space:nowrap}
+.res span{font-size:14px;color:#c9d3ec}.res .rr b{color:#ff7aa8}.res .ra b{color:#9cc2ff}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px;margin-top:22px}
+.bars div{flex:1;display:flex;flex-direction:column-reverse;height:100%}
+.bars i{display:block;background:#ff5a93}.bars i+i{background:#7fb0ff}
+.bl{display:flex;justify-content:space-between;font-size:13px;color:#c9d3ec;margin-top:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.5vw,28px);margin-bottom:20px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.f label{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;align-items:center;margin:6px 0;font-size:15px}
+input,select,button{font:inherit;font-size:16px}
+input,select{padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);min-height:42px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--r)}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:middle}
+th{font-weight:600;color:var(--mut);font-size:13px;vertical-align:bottom}
+th:first-child,td:first-child,td.l{text-align:left}
+td input{width:96px;text-align:right}td input.h{width:64px}td select{width:96px}
+tr.x td{color:var(--mut);text-decoration:line-through}tr.x td:last-child{text-decoration:none}
+tr.ms td:first-child::after{content:" MS";font-size:11px;color:var(--r)}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.cr{color:var(--r)}.ca{color:var(--a)}
+.warn{color:var(--warn);margin:6px 0}.ok{color:var(--mut);margin:6px 0}
+.note{font-size:14px;color:var(--mut)}
+.sum dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:0}.sum dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}
+.scroll{overflow-x:auto}
+@media(max-width:700px){.res{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.res div:last-child{grid-column:1/-1}.bl span:nth-child(2){display:none}}
+@media(max-width:600px){table{font-size:13px}.f label{grid-template-columns:minmax(0,1fr) 130px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+ <h1>Elterngeld-Rechner</h1>
+ <p>Brutto je Monat vor der Geburt eintragen, dann für jeden Lebensmonat Elterngeld-Art und Teilzeitstunden oder Brutto wählen. Regeln für Geburten vor dem 1.11.2027. Ein eigener Schätzrechner, nicht der amtliche.</p>
+ <div class="res">
+  <div class="rr"><b id="tR">–</b><span id="lR">Ronja</span></div>
+  <div class="ra"><b id="tA">–</b><span id="lA">Amrith</span></div>
+  <div><b id="tT">–</b><span>Elterngeld zusammen</span></div>
+ </div>
+ <div class="bars" id="bars" aria-label="Elterngeld je Lebensmonat"></div>
+ <div class="bl"><span>LM 1</span><span>Elterngeld je Lebensmonat (rosa Ronja, blau Amrith)</span><span>LM 32</span></div>
+</div></header>
+
+<main class="band"><div class="wrap">
+ <section class="panel">
+  <h2>1 · Grunddaten</h2>
+  <div class="g2 f" id="base"></div>
+ </section>
+
+ <section class="panel">
+  <h2>2 · Einkommen vor der Geburt</h2>
+  <p class="note">Nur laufendes Monatsbrutto, ohne Boni und Einmalzahlungen (die zählen nicht). Monate mit Elterngeld für ein älteres Kind, Mutterschutz oder schwangerschaftsbedingter Krankheit lassen sich ausklammern: dann rückt ein früherer Monat nach.</p>
+  <div class="g2" id="pre"></div>
+ </section>
+
+ <section class="panel">
+  <h2>3 · Planung nach der Geburt</h2>
+  <p class="note">Je Lebensmonat: Art (Basis, Plus, Bonus = Partnerschaftsbonus), Wochenstunden und Brutto. Leeres Brutto = automatisch aus Stunden × Vollzeit-Brutto. Mit Elterngeld höchstens 32 h/Woche.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+   <button id="pA">Vorlage: Ronja 14 Monate, Amrith LM 15–18 + Bonus</button>
+   <button id="pB">Vorlage: 12 + 2 Basis klassisch</button>
+   <button id="p0">Alles leeren</button>
+  </div>
+  <div id="warn"></div>
+  <div class="scroll"><table id="post"></table></div>
+ </section>
+
+ <section class="panel sum">
+  <h2>Berechnung im Detail</h2>
+  <div class="g2" id="det"></div>
+ </section>
+
+ <section class="panel">
+  <h2>So wird gerechnet</h2>
+  <ul class="note">
+   <li>Elterngeld-Netto = Brutto − Lohnsteuer, Soli, Kirchensteuer (Tarif 2026, mit Arbeitnehmer-Pauschbetrag) − Sozialpauschale 21 % (gesetzlich versichert) bzw. 12 % (privat).</li>
+   <li>Ersatzrate 65 % (67 % bei Netto unter 1.200 €, bis 100 % bei Geringverdienst). Netto vor der Geburt zählt höchstens bis 2.770 €: Basis 300–1.800 €, Plus/Bonus 150–900 €.</li>
+   <li>Mit Einkommen nach der Geburt: 65 % der Differenz zwischen Netto vorher und dem durchschnittlichen Netto der Monate mit Einkommen derselben Art; Plus höchstens die Hälfte des Basisbetrags ohne Einkommen.</li>
+   <li>Bemessungszeitraum: 12 Kalendermonate vor Beginn des Mutterschutzes (Mutter) bzw. vor dem Geburtsmonat. Mutterschaftsleistungen nach der Geburt werden tageweise auf das Basiselterngeld angerechnet.</li>
+   <li>Kein Anspruch, wenn das gemeinsame zu versteuernde Einkommen im Kalenderjahr vor der Geburt über 175.000 € liegt.</li>
+   <li>Schätzung ohne Gewähr. Endgültig entscheidet die Elterngeldstelle.</li>
+  </ul>
+ </section>
+</div></main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const nf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:0});
+const eur=v=>nf.format(Math.round(v))+' €';
+const DAY=864e5,BBGKV=5812.5,BBGRV=8450,LMN=32;
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const TY=[['','–'],['B','Basis'],['P','Plus'],['X','Bonus']];
+const mkP=(name,vb,ms)=>({name,vb,full:40,stkl:'IV',kv:'gkv',kist:0,ms,msW:8,pre:{},excl:{},post:Array.from({length:LMN+1},()=>({t:'',h:'',b:''}))});
+const DEF={birth:'2027-03-08',zve:170000,gb:false,mehr:1,P:{R:mkP('Ronja',8000,true),A:mkP('Amrith',7700,false)}};
+let S;try{S=JSON.parse(localStorage.getItem('eg-rechner-v1'))||null}catch(e){S=null}
+const fresh=!S;if(!S)S=structuredClone(DEF);
+const save=()=>{try{localStorage.setItem('eg-rechner-v1',JSON.stringify(S))}catch(e){}};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+/* Steuer 2026 */
+function est(x){x=Math.floor(Math.max(0,x));if(x<=12348)return 0;
+ if(x<=17799){const y=(x-12348)/1e4;return(914.51*y+1400)*y}
+ if(x<=69878){const z=(x-17799)/1e4;return(173.10*z+2397)*z+1034.87}
+ if(x<=277825)return .42*x-11135.63;return .45*x-19470.38}
+const estV=x=>Math.max(2*(est(1.25*x)-est(.75*x)),.14*x);
+function egNet(B,p){if(B<=0)return 0;const r=Math.min(B,BBGRV),k=Math.min(B,BBGKV);
+ const vsp=12*(.093*r+.013*r+(p.kv==='gkv'?(.0845+.018)*k:.5*.0845*k*1.2));
+ const z=12*B-1230-36-vsp,c=p.stkl;
+ const t=c==='III'?2*est(z/2):c==='V'?estV(z):est(z);
+ const fg=c==='III'?40700:20350,so=t>fg?Math.min(.055*t,.119*(t-fg)):0;
+ return Math.max(0,B-(t+so+t*p.kist/100)/12-(p.kv==='gkv'?.21:.12)*B)}
+const rate=n=>n<1000?Math.min(1,.67+(1000-n)/2*.001):n<=1200?.67:Math.max(.65,.67-(n-1200)/2*.001);
+
+/* Datum */
+const birth=()=>{const[y,m,d]=S.birth.split('-').map(Number);return new Date(y,m-1,d)};
+const lmS=k=>{const b=birth();return new Date(b.getFullYear(),b.getMonth()+k-1,b.getDate())};
+const lmE=k=>new Date(+lmS(k+1)-DAY);
+const dd=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
+const key=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
+function msFrac(X,k){const p=S.P[X];if(!p.ms)return 0;const b=birth(),e=new Date(+b+p.msW*7*DAY),a=lmS(k),z=lmE(k);
+ const o=Math.round((Math.min(e,z)-a)/DAY)+1;return o>0?Math.min(1,o/(Math.round((z-a)/DAY)+1)):0}
+function preMonths(X){const p=S.P[X],b=birth();let ref=p.ms?new Date(+b-42*DAY):b;
+ let y=ref.getFullYear(),m=ref.getMonth();const out=[];let inc=0;
+ while(inc<12&&out.length<36){m--;if(m<0){m=11;y--}const k=key(y,m),x=!!p.excl[k];out.push({k,y,m,x});if(!x)inc++}
+ return out}
+
+/* Rechnen */
+const hb=(p,c)=>c.b!==''&&c.b!=null?+c.b:c.h!==''&&c.h!=null?p.vb*Math.min(+c.h,p.full)/p.full:0;
+function calc(X){const p=S.P[X],ms=preMonths(X).filter(r=>!r.x);
+ const avgB=ms.reduce((a,r)=>a+(+(p.pre[r.k]??p.vb)||0),0)/12,pre=egNet(avgB,p),cap=Math.min(pre,2770),r=rate(pre);
+ let full=Math.max(300,r*cap);
+ const gbB=S.gb?Math.max(75,.1*full):0,meB=(S.mehr-1)*300;
+ const avg=t=>{const v=[];for(let k=1;k<=LMN;k++){const c=p.post[k];if((t==='B'?c.t==='B':c.t==='P'||c.t==='X')){const B=hb(p,c);if(B>0)v.push(egNet(B,p))}}return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+ const nB=avg('B'),nP=avg('P'),out=[];
+ for(let k=1;k<=LMN;k++){const c=p.post[k],B=hb(p,c),f=msFrac(X,k);let e=0;
+  if(c.t==='B'){const v=B>0?r*Math.max(0,cap-nB):full;let base=Math.max(300,v);e=base+Math.max(75,.1*base)*S.gb+meB}
+  else if(c.t){const v=B>0?r*Math.max(0,cap-nP):full;let base=Math.max(150,Math.min(full/2,v));e=base+(S.gb?Math.max(37.5,.1*base):0)+meB/2}
+  if(c.t==='B')e*=1-f;
+  if(S.zve>175000)e=0;
+  out[k]={e,B,f}}
+ return{avgB,pre,r,full,nB,nP,m:out,tot:out.reduce((a,o)=>a+(o?o.e:0),0)}}
+
+function validate(){const W=[],R=S.P.R.post,A=S.P.A.post,N={R:S.P.R.name,A:S.P.A.name};
+ if(S.zve>175000)W.push('Zu versteuerndes Einkommen über 175.000 € – kein Anspruch auf Elterngeld.');
+ const be={R:0,A:0};let par=0,bon=[];
+ for(let k=1;k<=LMN;k++){for(const X of['R','A']){const p=S.P[X],c=p.post[k],h=+c.h||0;
+   if(c.t&&h>32)W.push(`LM ${k}: ${N[X]} ${h} h – mit Elterngeld höchstens 32 h/Woche.`);
+   if(c.t==='B'&&k>14)W.push(`LM ${k}: Basiselterngeld nur bis LM 14 (${N[X]}).`);
+   if(msFrac(X,k)>0&&c.t!=='B')W.push(`LM ${k}: Mutterschutzmonat zählt als Basismonat von ${N[X]} – Basis wählen.`);
+   be[X]+=c.t==='B'?1:c.t==='P'?.5:0}
+  if(R[k].t==='B'&&A[k].t==='B'){par++;if(k>12)W.push(`LM ${k}: gleichzeitiges Basiselterngeld nur in LM 1–12.`)}
+  if(R[k].t==='X'||A[k].t==='X'){if(R[k].t!=='X'||A[k].t!=='X')W.push(`LM ${k}: Partnerschaftsbonus nur, wenn beide ihn gleichzeitig beziehen.`);
+   else if([R[k].h,A[k].h].some(h=>!(+h>=24&&+h<=32)))W.push(`LM ${k}: Bonus nur bei 24–32 h/Woche für beide.`);bon.push(k)}}
+ if(par>1)W.push(`${par} Monate gleichzeitiges Basiselterngeld – erlaubt ist 1.`);
+ for(const X of['R','A'])if(be[X]>12)W.push(`${N[X]}: ${String(be[X]).replace('.',',')} Basismonate (max. 12, Plus zählt halb).`);
+ const lim=be.R>=2&&be.A>=2?14:12;if(be.R+be.A>lim)W.push(`Zusammen ${String(be.R+be.A).replace('.',',')} Basismonate, erlaubt sind ${lim} (14 nur, wenn beide mind. 2 nehmen).`);
+ if(bon.length&&(bon.length<2||bon.length>4||bon[bon.length-1]-bon[0]!==bon.length-1))W.push('Partnerschaftsbonus: 2 bis 4 Monate am Stück.');
+ let gap=false;for(let k=15;k<=LMN;k++){if(!(R[k].t||A[k].t))gap=true;else if(gap){W.push(`LM ${k}: nach LM 14 nur lückenlos ab LM 15 (jeden Monat mind. ein Elternteil).`);break}}
+ return[...new Set(W)]}
+
+/* Vorlagen */
+function tpl(v){for(const X of['R','A'])S.P[X].post=Array.from({length:LMN+1},()=>({t:'',h:'',b:''}));
+ const R=S.P.R.post,A=S.P.A.post;
+ if(v==='A'){for(let k=1;k<=10;k++)R[k]={t:'B',h:0,b:''};for(let k=11;k<=14;k++)R[k]={t:'P',h:0,b:''};
+  for(let k=15;k<=18;k++){A[k]={t:'P',h:0,b:''};R[k]={t:'',h:32,b:''}}
+  for(let k=19;k<=22;k++){R[k]={t:'X',h:32,b:''};A[k]={t:'X',h:32,b:''}}}
+ if(v==='B'){for(let k=1;k<=12;k++)R[k]={t:'B',h:0,b:''};for(let k=13;k<=14;k++)A[k]={t:'B',h:0,b:''}}}
+if(fresh)tpl('A');
+
+/* Render */
+function fld(lab,path,opts,type='number'){const parts=path.split('.');let o=S;for(const p of parts.slice(0,-1))o=o[p];const v=o[parts.at(-1)];
+ const c=opts?`<select data-p="${path}">${opts.map(([a,b])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${b}</option>`).join('')}</select>`
+  :type==='checkbox'?`<input type="checkbox" data-p="${path}"${v?' checked':''}>`:`<input type="${type}" data-p="${path}" value="${esc(v)}">`;
+ return`<label>${lab}${c}</label>`}
+function renderBase(){
+ const per=X=>`<div><h3 class="${X==='R'?'cr':'ca'}">${esc(S.P[X].name)}</h3>${fld('Name',`P.${X}.name`,null,'text')}${fld('Vollzeit-Brutto/Monat (€)',`P.${X}.vb`)}${fld('Vollzeit h/Woche',`P.${X}.full`)}${fld('Steuerklasse',`P.${X}.stkl`,[['I','I'],['II','II'],['III','III'],['IV','IV'],['V','V']])}${fld('Krankenversicherung',`P.${X}.kv`,[['gkv','gesetzlich'],['pkv','privat']])}${fld('Kirchensteuer',`P.${X}.kist`,[[0,'keine'],[8,'8 %'],[9,'9 %']])}${fld('Mutterschaftsleistungen',`P.${X}.ms`,null,'checkbox')}${fld('Schutzfrist nach Geburt',`P.${X}.msW`,[[8,'8 Wochen'],[12,'12 Wochen (Früh-/Mehrlingsgeburt)']])}</div>`;
+ $('#base').innerHTML=`<div><h3>Kind</h3>${fld('Geburtstermin','birth',null,'date')}${fld('Zu verst. Einkommen beider im Vorjahr (€)','zve')}${fld('Geschwisterbonus',`gb`,null,'checkbox')}${fld('Kinder bei dieser Geburt','mehr',[[1,'1'],[2,'2 (Zwillinge)'],[3,'3']])}</div>`+per('R')+per('A')}
+function renderPre(){
+ $('#pre').innerHTML=['R','A'].map(X=>{const p=S.P[X],rows=preMonths(X);
+  return`<div><h3 class="${X==='R'?'cr':'ca'}">${esc(p.name)}</h3><div style="display:flex;gap:8px;margin-bottom:8px"><button data-fill="${X}">Alle auf ${eur(p.vb)} setzen</button></div>
+  <div class="scroll"><table><tr><th>Monat</th><th>Brutto</th><th>ausklammern</th></tr>${rows.map(r=>`<tr class="${r.x?'x':''}"><td>${MON[r.m]} ${r.y}</td><td><input type="number" data-x="${X}" data-pk="${r.k}" value="${esc(p.pre[r.k]??p.vb)}" aria-label="Brutto ${MON[r.m]} ${r.y}"></td><td><input type="checkbox" data-x="${X}" data-ex="${r.k}"${r.x?' checked':''} aria-label="ausklammern"></td></tr>`).join('')}</table></div></div>`}).join('')}
+function renderPost(cR,cA){
+ const cell=(X,k,c,res)=>{const p=S.P[X],auto=c.h!==''&&c.h!=null?Math.round(p.vb*Math.min(+c.h,p.full)/p.full):'';
+  return`<td><select data-x="${X}" data-k="${k}" data-f="t" aria-label="Art">${TY.map(([v,l])=>`<option value="${v}"${v===c.t?' selected':''}>${l}</option>`).join('')}</select></td><td><input class="h" type="number" min="0" max="${p.full}" data-x="${X}" data-k="${k}" data-f="h" value="${esc(c.h)}" aria-label="Stunden"></td><td><input type="number" min="0" data-x="${X}" data-k="${k}" data-f="b" value="${esc(c.b)}" placeholder="${auto}" aria-label="Brutto"></td><td><b>${eur(res.e)}</b></td>`};
+ $('#post').innerHTML=`<tr><th>LM</th><th>Zeitraum</th><th class="cr">${esc(S.P.R.name)}: Art</th><th class="cr">h/Woche</th><th class="cr">Brutto</th><th class="cr">Elterngeld</th><th class="ca">${esc(S.P.A.name)}: Art</th><th class="ca">h/Woche</th><th class="ca">Brutto</th><th class="ca">Elterngeld</th><th>Summe</th></tr>`+
+  Array.from({length:LMN},(_,i)=>i+1).map(k=>`<tr class="${cR.m[k].f>0?'ms':''}"><td>${k}</td><td class="l">${dd(lmS(k))}–${dd(lmE(k))}</td>${cell('R',k,S.P.R.post[k],cR.m[k])}${cell('A',k,S.P.A.post[k],cA.m[k])}<td>${eur(cR.m[k].e+cA.m[k].e)}</td></tr>`).join('')+
+  `<tr class="tot"><td colspan="5">Summe</td><td>${eur(cR.tot)}</td><td colspan="3"></td><td>${eur(cA.tot)}</td><td>${eur(cR.tot+cA.tot)}</td></tr>`}
+function render(all){
+ const cR=calc('R'),cA=calc('A');
+ if(all){renderBase();renderPre()}
+ renderPost(cR,cA);
+ $('#tR').textContent=eur(cR.tot);$('#tA').textContent=eur(cA.tot);$('#tT').textContent=eur(cR.tot+cA.tot);
+ $('#lR').textContent=S.P.R.name;$('#lA').textContent=S.P.A.name;
+ const mx=Math.max(1,...Array.from({length:LMN},(_,i)=>cR.m[i+1].e+cA.m[i+1].e));
+ $('#bars').innerHTML=Array.from({length:LMN},(_,i)=>{const r=cR.m[i+1].e,a=cA.m[i+1].e;return`<div title="LM ${i+1}: ${eur(r+a)}"><i style="height:${r/mx*100}%"></i><i style="height:${a/mx*100}%"></i></div>`}).join('');
+ const W=validate();$('#warn').innerHTML=W.length?W.map(w=>`<p class="warn">⚠ ${esc(w)}</p>`).join(''):'<p class="ok">✓ Der Plan erfüllt die geprüften Regeln.</p>';
+ $('#det').innerHTML=[['R',cR],['A',cA]].map(([X,c])=>`<div><h3 class="${X==='R'?'cr':'ca'}">${esc(S.P[X].name)}</h3><dl>
+  <dt>Ø Brutto im Bemessungszeitraum</dt><dd>${eur(c.avgB)}</dd><dt>Elterngeld-Netto vorher</dt><dd>${eur(c.pre)}</dd>
+  <dt>davon berücksichtigt (max. 2.770 €)</dt><dd>${eur(Math.min(c.pre,2770))}</dd><dt>Ersatzrate</dt><dd>${(c.r*100).toFixed(1).replace('.',',')} %</dd>
+  <dt>Basiselterngeld ohne Einkommen</dt><dd>${eur(c.full)}</dd><dt>ElterngeldPlus ohne Einkommen</dt><dd>${eur(c.full/2)}</dd>
+  <dt>Ø Netto nachher, Basis-Monate mit Einkommen</dt><dd>${eur(c.nB)}</dd><dt>Ø Netto nachher, Plus-/Bonus-Monate mit Einkommen</dt><dd>${eur(c.nP)}</dd>
+  <dt>Elterngeld gesamt</dt><dd>${eur(c.tot)}</dd></dl></div>`).join('');
+ save()}
+
+/* Events */
+const setPath=(path,v)=>{const parts=path.split('.');let o=S;for(const p of parts.slice(0,-1))o=o[p];const k=parts.at(-1);
+ o[k]=typeof o[k]==='boolean'?v:typeof o[k]==='number'?(+v||0):v};
+$('#base').addEventListener('change',e=>{const t=e.target,p=t.dataset.p;if(!p)return;if(p==='birth'&&!t.value)return;setPath(p,t.type==='checkbox'?t.checked:t.value);render(true)});
+$('#pre').addEventListener('change',e=>{const d=e.target.dataset,p=S.P[d.x];if(!p)return;
+ if(d.pk)p.pre[d.pk]=+e.target.value||0;if(d.ex){if(e.target.checked)p.excl[d.ex]=true;else delete p.excl[d.ex]}render(true)});
+$('#pre').addEventListener('click',e=>{const X=e.target.dataset.fill;if(!X)return;const p=S.P[X];for(const r of preMonths(X))p.pre[r.k]=p.vb;render(true)});
+$('#post').addEventListener('change',e=>{const d=e.target.dataset;if(!d.x)return;const c=S.P[d.x].post[+d.k];
+ c[d.f]=d.f==='t'?e.target.value:e.target.value===''?'':Math.max(0,+e.target.value);render(false)});
+$('#pA').onclick=()=>{tpl('A');render(false)};$('#pB').onclick=()=>{tpl('B');render(false)};$('#p0').onclick=()=>{tpl('');render(false)};
+render(true);
+}
+</script>
+</body>
+</html>
