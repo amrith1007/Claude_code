@@ -49,6 +49,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
 .tabs a{min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:8px;border:1px solid #ffffff55;color:#fff;text-decoration:none;font-weight:600}
 .tabs a[aria-current=page]{background:#fff;color:var(--band)}
+.nets{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:14px 0 4px;padding-top:12px;border-top:1px solid #ffffff30}
+.nets label{display:flex;flex-direction:column;font-size:14px;color:#c9d3ec;gap:4px}
+.nets input{font:inherit;font-size:16px;min-height:44px;padding:6px 8px;border-radius:6px;border:0;width:100%}
 .bonus{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff30;font-size:15px}
 .bonus .chk{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
 .bonus input[type=checkbox]{width:22px;height:22px;accent-color:#e0115f}
@@ -83,6 +86,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
   <label for="hA">Amrith arbeitet ab Monat 19 <b id="hAv"></b></label>
   <input type="range" id="hA" min="0" max="37.5" step="0.5">
   <small>0 h = zu Hause ohne Gehalt · 37,5 h = Vollzeit · in Elternzeit höchstens 32 h</small>
+  <div class="nets">
+   <label>Ronja Netto bei Vollzeit (€)<input type="number" id="nR" min="0" step="10"></label>
+   <label>Amrith Netto bei Vollzeit (€)<input type="number" id="nA" min="0" step="10"></label>
+  </div>
+  <small>Von eurer Gehaltsabrechnung. Teilzeit-Netto wird im gleichen Verhältnis angepasst. Feld leer = berechnetes Netto.</small>
   <div class="bonus" id="bonusBox">
    <label class="chk"><input type="checkbox" id="bon"> Partnerschaftsbonus ab Monat 19 für
     <select id="bonN" aria-label="Anzahl Bonusmonate"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select> Monate</label>
@@ -108,7 +116,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 
  <section class="panel">
   <h2>So wird aus Brutto Netto</h2>
-  <p class="note">Steuerklasse IV, gesetzlich versichert, ohne Kirchensteuer, Werte 2026.</p>
+  <p class="note">Steuerklasse IV, gesetzlich versichert, Werte 2026. Die letzte Zeile gleicht auf euer echtes Vollzeit-Netto ab.</p>
   <div class="g2" id="calc"></div>
  </section>
 
@@ -146,7 +154,7 @@ const eur=v=>nf.format(Math.round(v)+0)+' €';
 const hh=h=>String(h).replace('.',',')+' h';
 const FULL=37.5,KG=259,EGB=1800,EGP=900,DAY=864e5,N=24;
 const TY=[['','–'],['B','Basis'],['P','Plus'],['X','Bonus']];
-let S={hR:32,hA:32,bR:8000,bA:7700,birth:'2027-03-08',bon:false,bonN:4,det:null};
+let S={nR:4500,nA:4200,hR:32,hA:32,bR:8000,bA:7700,birth:'2027-03-08',bon:false,bonN:4,det:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ez-simple-v1')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ez-simple-v1',JSON.stringify(S))}catch(e){}};
 
@@ -162,6 +170,9 @@ function split(B){if(B<=0)return{B:0,rv:0,alv:0,kv:0,st:0,net:0};
  const so=t>20350?Math.min(.055*t,.119*(t-20350)):0;
  const st=(t+so)/12;return{B,rv,alv,kv,st,net:B-rv-alv-kv-st}}
 const pay=(full,h)=>full*Math.min(h,FULL)/FULL;
+/* Anpassung an das echte Netto von der Gehaltsabrechnung */
+const kf=X=>{const n=X==='R'?S.nR:S.nA,m=split(X==='R'?S.bR:S.bA).net;return n>0&&m>0?n/m:1};
+const netOf=(X,B)=>split(B).net*kf(X);
 /* Elterngeld-Netto (Pauschale 21 % Sozialabgaben) und Elterngeld */
 const egNet=B=>{if(B<=0)return 0;const s=split(B);return Math.max(0,B-s.st-.21*B)};
 function eg(t,B){if(!t)return 0;if(B<=0)return t==='B'?EGB:EGP;
@@ -180,7 +191,7 @@ function paid(k){const a=lmS(k),e=lmE(k),end=new Date(+birth()+98*DAY);
 /* Ein Monat für eine Person */
 function month(X,k,c){const full=X==='R'?S.bR:S.bA,f=X==='R'?paid(k):0;
  const Bw=pay(full,c.h),B=full*f+Bw*(1-f);
- const net=split(full).net*f+split(Bw).net*(1-f);
+ const net=netOf(X,full)*f+netOf(X,Bw)*(1-f);
  const e=eg(c.t,Bw)*(c.t==='B'?1-f:1);
  let txt;
  if(f>=1)txt=k<=2?'Mutterschutz / Sanofi: volles Gehalt':'Sanofi zahlt volles Gehalt';
@@ -224,11 +235,12 @@ function validate(plan){const W=[],P={R:'Ronja',A:'Amrith'},R=plan.R,A=plan.A,be
 /* Anzeige */
 function who(cls,name,m){return`<div class="who"><h3 class="${cls}">${name}</h3><p>${m.txt}</p><dl>
  <dt>Brutto</dt><dd>${eur(m.B)}</dd><dt>Netto</dt><dd class="n">${eur(m.net)}</dd>${m.eg?`<dt>${m.t==='X'?'Partnerschaftsbonus':'Elterngeld'}</dt><dd class="n">${eur(m.eg)}</dd>`:''}</dl></div>`}
-function breakdown(name,full,h,cls){const rows=[['Vollzeit (37,5 h)',split(full)]];if(h>0&&h<FULL)rows.push([`Teilzeit ${hh(h)}`,split(pay(full,h))]);
- return rows.map(([l,s])=>`<div><h3 style="color:var(--${cls})">${name}: ${l}</h3><table>
+function breakdown(name,full,h,cls){const X=cls==='r'?'R':'A',k=kf(X);
+ const rows=[['Vollzeit (37,5 h)',split(full)]];if(h>0&&h<FULL)rows.push([`Teilzeit ${hh(h)}`,split(pay(full,h))]);
+ return rows.map(([l,s])=>{const adj=s.net*(k-1);return`<div><h3 style="color:var(--${cls})">${name}: ${l}</h3><table>
  <tr><td>Brutto</td><td>${eur(s.B)}</td></tr><tr><td>− Lohnsteuer + Soli</td><td>${eur(s.st)}</td></tr>
  <tr><td>− Rentenversicherung</td><td>${eur(s.rv)}</td></tr><tr><td>− Arbeitslosenversicherung</td><td>${eur(s.alv)}</td></tr>
- <tr><td>− Kranken- + Pflegeversicherung</td><td>${eur(s.kv)}</td></tr><tr class="n"><td>= Netto</td><td>${eur(s.net)}</td></tr></table></div>`).join('')}
+ <tr><td>− Kranken- + Pflegeversicherung</td><td>${eur(s.kv)}</td></tr>${Math.abs(adj)>=1?`<tr><td>${adj<0?'−':'+'} Abgleich mit eurer Abrechnung (z.B. Kirchensteuer, Altersvorsorge, Zusatzbeitrag)</td><td>${eur(Math.abs(adj))}</td></tr>`:''}<tr class="n"><td>= Netto</td><td>${eur(s.net+adj)}</td></tr></table></div>`}).join('')}
 function head(res){$('#avg').textContent=eur(res.tot/N);
  $('#tot').textContent=`Zusammen in 24 Monaten: ${eur(res.tot)} · davon Elterngeld ${eur(res.egs)}${res.bon?` (inkl. ${eur(res.bon)} Partnerschaftsbonus)`:''} · Kindergeld ${eur(N*KG)}`}
 
@@ -255,13 +267,15 @@ function renderDetail(){if(!S.det)S.det=simplePlan();const pl=S.det,res=run(pl);
 function render(){const det=location.hash==='#detail';
  $('#simple').hidden=det;$('#detail').hidden=!det;$('#bonusBox').hidden=det;$('#detTxt').hidden=!det;
  for(const[id,on]of[['#tS',!det],['#tD',det]])on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
- $('#hR').value=S.hR;$('#hA').value=S.hA;$('#bR').value=S.bR;$('#bA').value=S.bA;$('#birth').value=S.birth;
+ $('#hR').value=S.hR;$('#hA').value=S.hA;$('#nR').value=S.nR||'';$('#nA').value=S.nA||'';$('#bR').value=S.bR;$('#bA').value=S.bA;$('#birth').value=S.birth;
  $('#hRv').textContent=hh(S.hR)+(S.hR>32&&S.hR<FULL?' ⚠':'');$('#hAv').textContent=hh(S.hA)+(S.hA>32&&S.hA<FULL?' ⚠':'');
  for(const el of document.querySelectorAll('.ctl input[type=range],.ctl label[for]'))el.style.opacity=det?.5:1;
  det?renderDetail():renderSimple();save()}
 
 $('#hR').oninput=e=>{S.hR=+e.target.value;render()};
 $('#hA').oninput=e=>{S.hA=+e.target.value;render()};
+$('#nR').onchange=e=>{S.nR=+e.target.value||0;render()};
+$('#nA').onchange=e=>{S.nA=+e.target.value||0;render()};
 $('#bon').onchange=e=>{S.bon=e.target.checked;render()};
 $('#bonN').onchange=e=>{S.bonN=+e.target.value;render()};
 $('#bR').onchange=e=>{S.bR=+e.target.value||0;render()};
