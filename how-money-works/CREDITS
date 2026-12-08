@@ -1,0 +1,9 @@
+HOW MONEY WORKS (56 s) — 3D, rendered with Blender.
+
+3D        Blender 5.0.1 (bpy module, Cycles CPU) — GPL — blender.org · scene built entirely in Python (scene.py)
+Voice     Kokoro TTS (kokoro-onnx, voice af_nova) — Apache License 2.0 · PA/hall treatment in mix.py
+Music     original music-box theme and drone, numpy synthesis — no samples
+Foley     procedural synthesis (coins, chimes, thuds) — no recordings
+Typeface  Archivo — SIL Open Font License 1.1 · DejaVu Sans Mono — Bitstream Vera / DejaVu licence
+Tools     render/audio helpers from Lemo-Opuscar (github.com/lemomo-ai/lemo-opuscar, MIT for code)
+The bank example is simplified (1 coin = 10; each loan ~90 % of the deposit before it).

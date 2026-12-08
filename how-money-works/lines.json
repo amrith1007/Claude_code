@@ -1,0 +1,86 @@
+[
+ {
+  "id": "L01",
+  "text": "Welcome, players. Today's game is called: money.",
+  "voice": "af_nova",
+  "speed": 0.88,
+  "t": 1.0
+ },
+ {
+  "id": "R1",
+  "text": "Round one. Trade.",
+  "voice": "af_nova",
+  "speed": 0.85,
+  "t": 5.8
+ },
+ {
+  "id": "L03",
+  "text": "Without money, you must find someone who has what you want, and who wants what you have.",
+  "voice": "af_nova",
+  "speed": 0.9,
+  "t": 8.0
+ },
+ {
+  "id": "R2",
+  "text": "Round two. The coin.",
+  "voice": "af_nova",
+  "speed": 0.85,
+  "t": 14.3
+ },
+ {
+  "id": "L05",
+  "text": "A coin is a promise that everyone agrees to accept. Now every good has a price, in one unit.",
+  "voice": "af_nova",
+  "speed": 0.9,
+  "t": 16.4
+ },
+ {
+  "id": "R3",
+  "text": "Round three. The bank.",
+  "voice": "af_nova",
+  "speed": 0.85,
+  "t": 24.3
+ },
+ {
+  "id": "L07",
+  "text": "A player deposits one hundred. The bank keeps ten, and lends out ninety.",
+  "voice": "af_nova",
+  "speed": 0.9,
+  "t": 26.5
+ },
+ {
+  "id": "L08",
+  "text": "The ninety is deposited, and lent again. And again. The money in the game grows.",
+  "voice": "af_nova",
+  "speed": 0.9,
+  "t": 31.3
+ },
+ {
+  "id": "R4",
+  "text": "Round four. Inflation.",
+  "voice": "af_nova",
+  "speed": 0.85,
+  "t": 37.8
+ },
+ {
+  "id": "L10",
+  "text": "When money grows faster than the goods it can buy, every price goes up.",
+  "voice": "af_nova",
+  "speed": 0.9,
+  "t": 40.1
+ },
+ {
+  "id": "R5",
+  "text": "Final round.",
+  "voice": "af_nova",
+  "speed": 0.85,
+  "t": 45.8
+ },
+ {
+  "id": "L12",
+  "text": "Money is not paper. It is not gold. It is trust. Spend it wisely.",
+  "voice": "af_nova",
+  "speed": 0.88,
+  "t": 47.6
+ }
+]
