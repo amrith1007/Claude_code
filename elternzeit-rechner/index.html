@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Elternzeit-Rechner</title>
-<meta name="claude:search" content="Ein einfacher Elternzeit-Rechner für zwei Eltern: zwei Regler für die Teilzeitstunden, darunter für jede Phase der ersten 24 Lebensmonate Brutto, Netto, Elterngeld und Kindergeld pro Person und das Haushaltsnetto pro Monat. Dazu eine Aufschlüsselung, wie aus Brutto Netto wird. Ähnlich einem Brutto-Netto-Rechner mit Elterngeld.">
+<meta name="claude:search" content="Ein einfacher Elternzeit-Rechner für zwei Eltern: zwei Regler für die Teilzeitstunden und ein Schalter für den Partnerschaftsbonus, darunter für jede Phase der ersten 24 Lebensmonate Brutto, Netto, Elterngeld und Kindergeld pro Person und das Haushaltsnetto pro Monat. Eine Detailansicht erlaubt Stunden und Elterngeld-Art für jeden Monat mit Regelprüfung. Ähnlich einem Brutto-Netto-Rechner mit Elterngeld.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -45,13 +45,32 @@ tr.n td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 .set{display:flex;flex-wrap:wrap;gap:16px}
 .set label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);flex:1 1 180px}
 .set input{font:inherit;font-size:16px;padding:8px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
-input:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--r);outline-offset:2px}
+.tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+.tabs a{min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:8px;border:1px solid #ffffff55;color:#fff;text-decoration:none;font-weight:600}
+.tabs a[aria-current=page]{background:#fff;color:var(--band)}
+.bonus{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff30;font-size:15px}
+.bonus .chk{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer}
+.bonus input[type=checkbox]{width:22px;height:22px;accent-color:#e0115f}
+.bonus select{font:inherit;font-size:16px;min-height:40px;border-radius:6px;border:0;padding:4px 8px;margin-left:6px}
+.bonus p{margin:6px 0 0;color:#c9d3ec;font-size:14px}.bonus p.bad{color:#ffb37a}
+.mt{font-size:14px}.mt th{font-size:13px;color:var(--mut);font-weight:600;text-align:right;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mt td{padding:5px 6px;text-align:right;white-space:nowrap}.mt td.l,.mt th.l{text-align:left}
+.mt input,.mt select{font:inherit;font-size:16px;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);min-height:40px}
+.mt input{width:72px;text-align:right}
+.mt tr.t td{font-weight:700;border-top:2px solid var(--ink)}
+.warn{color:light-dark(#9a3b00,#ffb37a);margin:4px 0}.ok{color:var(--mut)}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:transparent;color:var(--ink);font:600 15px "Red Hat Text";cursor:pointer}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}.phase{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.when{grid-column:1/-1}.sum{grid-column:1/-1;text-align:left;border-top:1px solid var(--line);padding-top:8px}}
 @media(max-width:520px){.phase{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
-<header class="band top"><div class="wrap hero">
+<header class="band top"><div class="wrap">
+ <nav class="tabs"><a href="#" id="tS">Einfach</a><a href="#detail" id="tD">Detailliert (Monat für Monat)</a></nav>
+ <div class="hero">
  <div>
   <h1>Was kommt jeden Monat rein?</h1>
   <div class="big" id="avg">–</div>
@@ -64,10 +83,25 @@ input:focus-visible{outline:3px solid var(--r);outline-offset:2px}
   <label for="hA">Amrith arbeitet ab Monat 19 <b id="hAv"></b></label>
   <input type="range" id="hA" min="0" max="37.5" step="0.5">
   <small>0 h = zu Hause ohne Gehalt · 37,5 h = Vollzeit · in Elternzeit höchstens 32 h</small>
+  <div class="bonus" id="bonusBox">
+   <label class="chk"><input type="checkbox" id="bon"> Partnerschaftsbonus ab Monat 19 für
+    <select id="bonN" aria-label="Anzahl Bonusmonate"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select> Monate</label>
+   <p id="bonTxt"></p>
+  </div>
+  <p id="detTxt" class="sub" hidden>Die Regler gelten in der einfachen Ansicht. Hier legt ihr jeden Monat selbst fest.</p>
+ </div>
  </div>
 </div></header>
 
 <main class="band"><div class="wrap">
+ <section id="detail" hidden>
+  <h2>Monat für Monat</h2>
+  <p class="note">Wochenstunden und Elterngeld-Art pro Monat. Basis = Basiselterngeld, Plus = ElterngeldPlus, Bonus = Partnerschaftsbonus. Brutto kommt aus den Stunden (Anteil von 37,5 h). Elterngeld ohne Arbeit: 1.800 € Basis / 900 € Plus; mit Teilzeit weniger (65 % der Lücke zu 2.770 € Netto, mindestens 300 € / 150 €).</p>
+  <p><button class="btn" id="copy">Plan aus der einfachen Ansicht übernehmen</button></p>
+  <div id="warn"></div>
+  <div class="scroll"><table class="mt" id="mt"></table></div>
+ </section>
+ <div id="simple">
  <h2>Euer Plan, Phase für Phase</h2>
  <p class="note">Alle Beträge pro Monat. Netto = Brutto minus Steuern und Sozialabgaben. Elterngeld und Kindergeld sind steuerfrei und kommen oben drauf.</p>
  <div id="phases"></div>
@@ -91,6 +125,17 @@ input:focus-visible{outline:3px solid var(--r);outline-offset:2px}
    <li>Durch das Elterngeld gibt es nach der Steuererklärung meist eine Erstattung oder Nachzahlung – die ist hier nicht drin. Alles Schätzungen.</li>
   </ul>
  </section>
+ </div>
+ <section class="panel" id="bonusInfo">
+  <h2>Partnerschaftsbonus – die Regeln</h2>
+  <ul class="note">
+   <li>Beide arbeiten gleichzeitig 24 bis 32 Stunden pro Woche (im Monatsdurchschnitt).</li>
+   <li>2, 3 oder 4 Monate am Stück, für beide dieselben Monate. Jeder bekommt pro Monat einen zusätzlichen ElterngeldPlus-Betrag.</li>
+   <li>Höhe: 65 % der Lücke zwischen eurem Netto vor der Geburt (höchstens 2.770 €) und dem Teilzeit-Netto, mindestens 150 €, höchstens 900 €. Bei euren Gehältern sind das bei 24–32 h meist 150 € pro Person und Monat, also bis zu 1.200 € zusammen.</li>
+   <li>Nach Monat 14 gibt es Elterngeld nur ohne Lücke: Ab Monat 15 muss jeden Monat mindestens einer von euch Elterngeld bekommen. Darum verschiebt der Rechner bei Bonus Amriths Basismonat 2 in zwei Plus-Monate 17–18 (gleicher Betrag: 1 × 1.800 € = 2 × 900 €). Amrith arbeitet dann in Monat 2 normal.</li>
+   <li>Liegt einer von euch in einem Bonusmonat außerhalb von 24–32 h, entfällt der Bonus für diesen Monat für beide.</li>
+  </ul>
+ </section>
 </div></main>
 
 <script>
@@ -99,8 +144,9 @@ const $=s=>document.querySelector(s);
 const nf=new Intl.NumberFormat('de-DE',{maximumFractionDigits:0});
 const eur=v=>nf.format(Math.round(v)+0)+' €';
 const hh=h=>String(h).replace('.',',')+' h';
-const FULL=37.5,KG=259,EGB=1800,EGP=900,DAY=864e5;
-let S={hR:32,hA:32,bR:8000,bA:7700,birth:'2027-03-08'};
+const FULL=37.5,KG=259,EGB=1800,EGP=900,DAY=864e5,N=24;
+const TY=[['','–'],['B','Basis'],['P','Plus'],['X','Bonus']];
+let S={hR:32,hA:32,bR:8000,bA:7700,birth:'2027-03-08',bon:false,bonN:4,det:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem('ez-simple-v1')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('ez-simple-v1',JSON.stringify(S))}catch(e){}};
 
@@ -116,58 +162,115 @@ function split(B){if(B<=0)return{B:0,rv:0,alv:0,kv:0,st:0,net:0};
  const so=t>20350?Math.min(.055*t,.119*(t-20350)):0;
  const st=(t+so)/12;return{B,rv,alv,kv,st,net:B-rv-alv-kv-st}}
 const pay=(full,h)=>full*Math.min(h,FULL)/FULL;
+/* Elterngeld-Netto (Pauschale 21 % Sozialabgaben) und Elterngeld */
+const egNet=B=>{if(B<=0)return 0;const s=split(B);return Math.max(0,B-s.st-.21*B)};
+function eg(t,B){if(!t)return 0;if(B<=0)return t==='B'?EGB:EGP;
+ const v=.65*Math.max(0,2770-egNet(B));return t==='B'?Math.max(300,Math.min(EGB,v)):Math.max(150,Math.min(EGP,v))}
 
 /* Datum */
 const birth=()=>{const[y,m,d]=S.birth.split('-').map(Number);return new Date(y,m-1,d)};
 const lmS=k=>{const b=birth();return new Date(b.getFullYear(),b.getMonth()+k-1,b.getDate())};
 const lmE=k=>new Date(+lmS(k+1)-DAY);
 const dm=d=>d.toLocaleDateString('de-DE',{month:'short',year:'numeric'});
-/* Anteil eines Monats, in dem Ronja noch volles Gehalt bekommt (14 Wochen ab Geburt) */
+const dd=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
+/* Anteil eines Monats mit vollem Gehalt für Ronja (Mutterschutz + Sanofi, 14 Wochen ab Geburt) */
 function paid(k){const a=lmS(k),e=lmE(k),end=new Date(+birth()+98*DAY);
  const n=Math.round((Math.min(e,end)-a)/DAY)+1,all=Math.round((e-a)/DAY)+1;return Math.max(0,Math.min(1,n/all))}
 
-/* Plan: pro Phase Text, Brutto, Elterngeld */
-function phases(){
- const R=(k)=>{const f=paid(k);
-  if(k<=14){const eg=(k<=2||k>=5)&&f<1?EGB*(1-f):0;
-   return{txt:f>=1?(k<=2?'Mutterschutz / Sanofi: volles Gehalt':'Sanofi zahlt volles Gehalt'):f>0?'1 Woche Sanofi-Gehalt, dann zu Hause ohne Elterngeld':'Elternzeit, Basiselterngeld',B:S.bR*f,eg,fixedNet:true}}
-  return{txt:S.hR>=FULL?'Vollzeit':S.hR>0?`Teilzeit ${hh(S.hR)}/Woche`:'Elternzeit ohne Gehalt',B:pay(S.bR,S.hR),eg:0}};
- const A=(k)=>{if(k===2)return{txt:'Elternzeit, Basiselterngeld',B:0,eg:EGB};
-  if(k<=14)return{txt:'Vollzeit',B:S.bA,eg:0};
-  if(k<=16)return{txt:'Elternzeit, ElterngeldPlus',B:0,eg:EGP};
-  if(k<=18)return{txt:'Elternzeit zu Hause (Eingewöhnung), ohne Elterngeld',B:0,eg:0};
-  return{txt:S.hA>=FULL?'Vollzeit':S.hA>0?`Teilzeit ${hh(S.hA)}/Woche`:'Elternzeit ohne Gehalt',B:pay(S.bA,S.hA),eg:0}};
- const ranges=[[1,1],[2,2],[3,3],[4,4],[5,14],[15,16],[17,18],[19,24]];
- return ranges.map(([a,b])=>{const r=R(a),x=A(a);
-  /* Mutterschutz-Teil: Mutterschaftsgeld + Zuschuss ≈ normales Netto */
-  const rN=r.fixedNet?split(S.bR).net*paid(a):split(r.B).net,aN=split(x.B).net;
-  const sum=rN+r.eg+aN+x.eg+KG;return{a,b,r,x,rN,aN,sum,n:b-a+1}})}
+/* Ein Monat für eine Person */
+function month(X,k,c){const full=X==='R'?S.bR:S.bA,f=X==='R'?paid(k):0;
+ const Bw=pay(full,c.h),B=full*f+Bw*(1-f);
+ const net=split(full).net*f+split(Bw).net*(1-f);
+ const e=eg(c.t,Bw)*(c.t==='B'?1-f:1);
+ let txt;
+ if(f>=1)txt=k<=2?'Mutterschutz / Sanofi: volles Gehalt':'Sanofi zahlt volles Gehalt';
+ else{const w=c.h>=FULL?'Vollzeit':c.h>0?`Teilzeit ${hh(c.h)}/Woche`:'zu Hause';
+  const g=c.t==='B'?', Basiselterngeld':c.t==='P'?', ElterngeldPlus':c.t==='X'?', Partnerschaftsbonus':c.h<FULL?', ohne Elterngeld':'';
+  txt=(f>0?'1 Woche Sanofi-Gehalt, dann ':'')+w+g}
+ return{B,net,eg:e,txt,h:c.h,t:c.t}}
 
-function who(cls,name,p,n){return`<div class="who"><h3 class="${cls}">${name}</h3><p>${p.txt}</p><dl>
- <dt>Brutto</dt><dd>${eur(p.B)}</dd><dt>Netto</dt><dd class="n">${eur(n)}</dd>${p.eg?`<dt>Elterngeld</dt><dd class="n">${eur(p.eg)}</dd>`:''}</dl></div>`}
+/* Pläne */
+const bonusOk=()=>S.hR>=24&&S.hR<=32&&S.hA>=24&&S.hA<=32;
+function simplePlan(){const bon=S.bon&&bonusOk(),R=[],A=[];
+ for(let k=1;k<=N;k++){const inB=bon&&k>=19&&k<19+S.bonN;
+  R[k]=k<=2?{h:0,t:'B'}:k<=4?{h:0,t:''}:k<=14?{h:0,t:'B'}:{h:S.hR,t:inB?'X':''};
+  if(bon)A[k]=k<=14?{h:FULL,t:''}:k<=18?{h:0,t:'P'}:{h:S.hA,t:inB?'X':''};
+  else A[k]=k===2?{h:0,t:'B'}:k<=14?{h:FULL,t:''}:k<=16?{h:0,t:'P'}:k<=18?{h:0,t:''}:{h:S.hA,t:''}}
+ return{R,A}}
+function run(plan){const rows=[];for(let k=1;k<=N;k++){const r=month('R',k,plan.R[k]),a=month('A',k,plan.A[k]);
+ rows.push({k,r,a,sum:r.net+r.eg+a.net+a.eg+KG})}
+ const tot=rows.reduce((q,x)=>q+x.sum,0),egs=rows.reduce((q,x)=>q+x.r.eg+x.a.eg,0),bon=rows.reduce((q,x)=>q+(x.r.t==='X'?x.r.eg:0)+(x.a.t==='X'?x.a.eg:0),0);
+ return{rows,tot,egs,bon}}
+
+function validate(plan){const W=[],P={R:'Ronja',A:'Amrith'},R=plan.R,A=plan.A,be={R:0,A:0},ot={};let par=0;const bon=[];
+ for(let k=1;k<=N;k++){
+  for(const X of['R','A']){const c=plan[X][k];
+   if(c.t&&c.h>32)W.push(`Monat ${k}: ${P[X]} arbeitet ${hh(c.h)} – mit Elterngeld höchstens 32 h/Woche.`);
+   if(c.h>32&&c.h<FULL)(ot[X]=ot[X]||[]).push(k);
+   if(c.t==='B'&&k>14)W.push(`Monat ${k}: Basiselterngeld gibt es nur bis Monat 14 (${P[X]}).`);
+   be[X]+=c.t==='B'?1:c.t==='P'?.5:0}
+  if(R[k].t==='B'&&A[k].t==='B'){par++;if(k>12)W.push(`Monat ${k}: gleichzeitiges Basiselterngeld nur in Monat 1–12.`)}
+  if(R[k].t==='X'||A[k].t==='X'){if(R[k].t!=='X'||A[k].t!=='X')W.push(`Monat ${k}: Partnerschaftsbonus müssen beide gleichzeitig bekommen.`);
+   else if(R[k].h<24||R[k].h>32||A[k].h<24||A[k].h>32)W.push(`Monat ${k}: Bonus nur, wenn beide 24–32 h arbeiten.`);bon.push(k)}
+  if(paid(k)>0&&k<=2&&R[k].t!=='B')W.push(`Monat ${k}: Mutterschutzmonat zählt als Ronjas Basismonat – Basis wählen.`)}
+ for(const X in ot)W.push(`${P[X]} arbeitet in Monat ${ot[X].join(', ')} mehr als 32 h, aber nicht Vollzeit – das ist keine Teilzeit in Elternzeit.`);
+ if(par>1)W.push(`${par} Monate gleichzeitiges Basiselterngeld – erlaubt ist 1.`);
+ for(const X of['R','A'])if(be[X]>12)W.push(`${P[X]} nutzt ${String(be[X]).replace('.',',')} Basismonate (max. 12, Plus zählt halb).`);
+ if(be.R+be.A>14)W.push(`Zusammen ${String(be.R+be.A).replace('.',',')} Basismonate (max. 14, Plus zählt halb).`);
+ if(bon.length&&(bon.length<2||bon.length>4||bon.at(-1)-bon[0]!==bon.length-1))W.push('Partnerschaftsbonus: 2 bis 4 Monate am Stück.');
+ let gap=0;for(let k=15;k<=N;k++){if(!(R[k].t||A[k].t))gap=k;else if(gap){W.push(`Lücke in Monat ${gap}: Nach Monat 14 gibt es Elterngeld nur ohne Lücke ab Monat 15 – ab Monat ${k} wäre kein Elterngeld mehr möglich.`);break}}
+ return[...new Set(W)]}
+
+/* Anzeige */
+function who(cls,name,m){return`<div class="who"><h3 class="${cls}">${name}</h3><p>${m.txt}</p><dl>
+ <dt>Brutto</dt><dd>${eur(m.B)}</dd><dt>Netto</dt><dd class="n">${eur(m.net)}</dd>${m.eg?`<dt>${m.t==='X'?'Partnerschaftsbonus':'Elterngeld'}</dt><dd class="n">${eur(m.eg)}</dd>`:''}</dl></div>`}
 function breakdown(name,full,h,cls){const rows=[['Vollzeit (37,5 h)',split(full)]];if(h>0&&h<FULL)rows.push([`Teilzeit ${hh(h)}`,split(pay(full,h))]);
  return rows.map(([l,s])=>`<div><h3 style="color:var(--${cls})">${name}: ${l}</h3><table>
  <tr><td>Brutto</td><td>${eur(s.B)}</td></tr><tr><td>− Lohnsteuer + Soli</td><td>${eur(s.st)}</td></tr>
  <tr><td>− Rentenversicherung</td><td>${eur(s.rv)}</td></tr><tr><td>− Arbeitslosenversicherung</td><td>${eur(s.alv)}</td></tr>
  <tr><td>− Kranken- + Pflegeversicherung</td><td>${eur(s.kv)}</td></tr><tr class="n"><td>= Netto</td><td>${eur(s.net)}</td></tr></table></div>`).join('')}
+function head(res){$('#avg').textContent=eur(res.tot/N);
+ $('#tot').textContent=`Zusammen in 24 Monaten: ${eur(res.tot)} · davon Elterngeld ${eur(res.egs)}${res.bon?` (inkl. ${eur(res.bon)} Partnerschaftsbonus)`:''} · Kindergeld ${eur(N*KG)}`}
 
-function render(){
+function renderSimple(){const res=run(simplePlan());head(res);
+ const ph=[];for(const x of res.rows){const key=[x.r.txt,x.a.txt,Math.round(x.r.B),Math.round(x.a.B),Math.round(x.r.eg),Math.round(x.a.eg)].join('|');
+  const last=ph.at(-1);if(last&&last.key===key)last.b=x.k;else ph.push({key,a:x.k,b:x.k,x})}
+ $('#phases').innerHTML=ph.map(p=>`<div class="phase"><div class="when"><b>${p.a===p.b?'Monat '+p.a:'Monat '+p.a+'–'+p.b}</b><span>${dm(lmS(p.a))}${p.a===p.b?'':' – '+dm(lmS(p.b))}</span></div>
+  ${who('r','Ronja',p.x.r)}${who('a','Amrith',p.x.a)}
+  <div class="sum"><b>${eur(p.x.sum)}</b><span>Haushalt netto / Monat<br>inkl. ${eur(KG)} Kindergeld</span></div></div>`).join('');
+ $('#calc').innerHTML=breakdown('Ronja',S.bR,S.hR,'r')+breakdown('Amrith',S.bA,S.hA,'a');
+ const ok=bonusOk();$('#bon').checked=S.bon;$('#bonN').value=S.bonN;
+ const t=$('#bonTxt');t.className=S.bon&&!ok?'bad':'';
+ t.textContent=!S.bon?'Möglich, wenn ihr beide 24–32 h arbeitet: ca. 150 € pro Person und Monat extra.':!ok?'Gerade nicht möglich: Beide Regler müssen zwischen 24 und 32 h stehen.':`Aktiv: Monat 19–${18+S.bonN}, zusammen ${eur(res.bon)}. Amrith bekommt dafür statt Basis in Monat 2 Plus in Monat 17–18 (gleicher Betrag) und arbeitet in Monat 2.`}
+
+function renderDetail(){if(!S.det)S.det=simplePlan();const pl=S.det,res=run(pl);head(res);
+ const W=validate(pl);$('#warn').innerHTML=W.length?W.map(w=>`<p class="warn">⚠ ${w}</p>`).join(''):'<p class="ok">✓ Der Plan erfüllt die geprüften Elterngeld-Regeln.</p>';
+ const sel=(X,k,t)=>`<select data-x="${X}" data-k="${k}" data-f="t" aria-label="Elterngeld-Art">${TY.map(([v,l])=>`<option value="${v}"${v===t?' selected':''}>${l}</option>`).join('')}</select>`;
+ const inp=(X,k,h)=>`<input type="number" min="0" max="${FULL}" step="0.5" value="${h}" data-x="${X}" data-k="${k}" data-f="h" aria-label="Wochenstunden">`;
+ const sumC=f=>eur(res.rows.reduce((q,x)=>q+f(x),0));
+ $('#mt').innerHTML=`<tr><th class="l">Monat</th><th class="l">Zeitraum</th><th class="cr">Ronja h</th><th class="cr">Elterngeld-Art</th><th class="cr">Brutto</th><th class="cr">Netto</th><th class="cr">Elterngeld</th><th class="ca">Amrith h</th><th class="ca">Elterngeld-Art</th><th class="ca">Brutto</th><th class="ca">Netto</th><th class="ca">Elterngeld</th><th>Haushalt netto</th></tr>`+
+  res.rows.map(x=>`<tr><td class="l">${x.k}</td><td class="l">${dd(lmS(x.k))}–${dd(lmE(x.k))}</td><td>${inp('R',x.k,pl.R[x.k].h)}</td><td>${sel('R',x.k,pl.R[x.k].t)}</td><td>${eur(x.r.B)}</td><td>${eur(x.r.net)}</td><td>${eur(x.r.eg)}</td><td>${inp('A',x.k,pl.A[x.k].h)}</td><td>${sel('A',x.k,pl.A[x.k].t)}</td><td>${eur(x.a.B)}</td><td>${eur(x.a.net)}</td><td>${eur(x.a.eg)}</td><td><b>${eur(x.sum)}</b></td></tr>`).join('')+
+  `<tr class="t"><td class="l" colspan="4">Summe (Haushalt inkl. ${eur(N*KG)} Kindergeld)</td><td>${sumC(x=>x.r.B)}</td><td>${sumC(x=>x.r.net)}</td><td>${sumC(x=>x.r.eg)}</td><td></td><td></td><td>${sumC(x=>x.a.B)}</td><td>${sumC(x=>x.a.net)}</td><td>${sumC(x=>x.a.eg)}</td><td>${eur(res.tot)}</td></tr>`}
+
+function render(){const det=location.hash==='#detail';
+ $('#simple').hidden=det;$('#detail').hidden=!det;$('#bonusBox').hidden=det;$('#detTxt').hidden=!det;
+ for(const[id,on]of[['#tS',!det],['#tD',det]])on?$(id).setAttribute('aria-current','page'):$(id).removeAttribute('aria-current');
  $('#hR').value=S.hR;$('#hA').value=S.hA;$('#bR').value=S.bR;$('#bA').value=S.bA;$('#birth').value=S.birth;
  $('#hRv').textContent=hh(S.hR)+(S.hR>32&&S.hR<FULL?' ⚠':'');$('#hAv').textContent=hh(S.hA)+(S.hA>32&&S.hA<FULL?' ⚠':'');
- const P=phases(),total=P.reduce((q,p)=>q+p.sum*p.n,0);
- $('#avg').textContent=eur(total/24);
- $('#tot').textContent=`Zusammen in 24 Monaten: ${eur(total)} · davon Elterngeld ${eur(P.reduce((q,p)=>q+(p.r.eg+p.x.eg)*p.n,0))} · Kindergeld ${eur(24*KG)}`;
- $('#phases').innerHTML=P.map(p=>`<div class="phase"><div class="when"><b>${p.a===p.b?'Monat '+p.a:'Monat '+p.a+'–'+p.b}</b><span>${dm(lmS(p.a))}${p.a===p.b?'':' – '+dm(lmS(p.b))}</span></div>
-  ${who('r','Ronja',p.r,p.rN)}${who('a','Amrith',p.x,p.aN)}
-  <div class="sum"><b>${eur(p.sum)}</b><span>Haushalt netto / Monat<br>inkl. ${eur(KG)} Kindergeld</span></div></div>`).join('');
- $('#calc').innerHTML=breakdown('Ronja',S.bR,S.hR,'r')+breakdown('Amrith',S.bA,S.hA,'a');
- save()}
+ for(const el of document.querySelectorAll('.ctl input[type=range],.ctl label[for]'))el.style.opacity=det?.5:1;
+ det?renderDetail():renderSimple();save()}
 
 $('#hR').oninput=e=>{S.hR=+e.target.value;render()};
 $('#hA').oninput=e=>{S.hA=+e.target.value;render()};
+$('#bon').onchange=e=>{S.bon=e.target.checked;render()};
+$('#bonN').onchange=e=>{S.bonN=+e.target.value;render()};
 $('#bR').onchange=e=>{S.bR=+e.target.value||0;render()};
 $('#bA').onchange=e=>{S.bA=+e.target.value||0;render()};
 $('#birth').onchange=e=>{if(e.target.value){S.birth=e.target.value;render()}};
+$('#copy').onclick=()=>{S.det=simplePlan();render()};
+$('#mt').addEventListener('change',e=>{const d=e.target.dataset;if(!d.x)return;const c=S.det[d.x][+d.k];
+ if(d.f==='h')c.h=Math.max(0,Math.min(FULL,+e.target.value||0));else c.t=e.target.value;render()});
+addEventListener('hashchange',render);
 render();
 }
 </script>
