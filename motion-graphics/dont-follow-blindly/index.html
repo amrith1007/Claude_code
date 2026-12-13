@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="assets/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      body { font-family: "Inter", sans-serif; color: #f4f4f2; }
+      :root { --red: #e8263f; --redtxt: #ff4a62; --white: #f4f4f2; --dim: rgba(244, 244, 242, 0.55); }
+
+      .full { position: absolute; inset: 0; }
+      .mono { font-family: "JetBrains Mono", monospace; }
+
+      /* ---------- footage stage (scaled / shaken as one) ---------- */
+      #stage { position: absolute; inset: 0; transform-origin: 50% 55%; }
+      #a-roll { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #vignette {
+        position: absolute; inset: 0; pointer-events: none;
+        background: radial-gradient(ellipse 75% 60% at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+      }
+
+      /* ---------- tracking reticle on the awake figure ---------- */
+      #ret { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+      #ret .box { position: absolute; left: -150px; top: -225px; width: 300px; height: 450px; }
+      #ret .c { position: absolute; width: 48px; height: 48px; border: 0 solid var(--white); }
+      #ret .c.tl { left: 0; top: 0; border-top-width: 5px; border-left-width: 5px; }
+      #ret .c.tr { right: 0; top: 0; border-top-width: 5px; border-right-width: 5px; }
+      #ret .c.bl { left: 0; bottom: 0; border-bottom-width: 5px; border-left-width: 5px; }
+      #ret .c.br { right: 0; bottom: 0; border-bottom-width: 5px; border-right-width: 5px; }
+      #ret .tag {
+        position: absolute; left: -150px; top: -292px; display: flex; gap: 10px; align-items: center;
+        white-space: nowrap;
+      }
+      #ret .pill {
+        background: var(--white); color: #000; font-weight: 900; font-size: 30px; letter-spacing: 0.08em;
+        padding: 6px 14px 5px;
+      }
+      #ret .id { font-size: 22px; color: var(--white); letter-spacing: 0.1em; }
+      #ret .lost {
+        position: absolute; left: -150px; top: -292px; opacity: 0;
+        background: var(--red); color: #fff; font-weight: 900; font-size: 30px; letter-spacing: 0.08em;
+        padding: 6px 14px 5px; white-space: nowrap;
+      }
+      #bloom {
+        position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 35%, rgba(255,255,255,0) 70%);
+        opacity: 0;
+      }
+
+      /* "+1" pops where the herd goes over the edge */
+      .pop {
+        position: absolute; left: 860px; top: 1430px; font-family: "JetBrains Mono", monospace;
+        font-weight: 800; font-size: 40px; color: var(--red); opacity: 0;
+      }
+
+      /* ---------- HUD ---------- */
+      .corner { position: absolute; width: 56px; height: 56px; border: 0 solid rgba(244,244,242,0.8); }
+      .corner.tl { left: 44px; top: 44px; border-top-width: 3px; border-left-width: 3px; }
+      .corner.tr { right: 44px; top: 44px; border-top-width: 3px; border-right-width: 3px; }
+      .corner.bl { left: 44px; bottom: 44px; border-bottom-width: 3px; border-left-width: 3px; }
+      .corner.br { right: 44px; bottom: 44px; border-bottom-width: 3px; border-right-width: 3px; }
+
+      #hud-left { position: absolute; left: 80px; top: 84px; }
+      #hud-left .lbl { font-size: 28px; letter-spacing: 0.22em; color: var(--dim); }
+      #count { position: relative; height: 64px; width: 120px; margin-top: 6px; }
+      #count .n {
+        position: absolute; left: 0; top: 0; font-family: "JetBrains Mono", monospace; font-weight: 800;
+        font-size: 60px; line-height: 64px; color: var(--white); opacity: 0;
+      }
+      #count .n.red { color: var(--red); }
+
+      #hud-right { position: absolute; right: 80px; top: 84px; text-align: right; }
+      #hud-right .rec { font-size: 28px; letter-spacing: 0.22em; color: var(--white); }
+      #hud-right .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--red); margin-right: 10px; vertical-align: 1px; }
+      #hud-right .sub { font-size: 28px; letter-spacing: 0.22em; color: var(--dim); margin-top: 10px; }
+
+      #progress { position: absolute; left: 80px; right: 80px; bottom: 84px; height: 4px; background: rgba(244,244,242,0.18); }
+      #progress .fill { position: absolute; inset: 0; background: var(--red); transform-origin: 0 50%; transform: scaleX(0); }
+      #progress .tick { position: absolute; top: -8px; width: 3px; height: 20px; background: rgba(244,244,242,0.6); }
+
+      /* ---------- kinetic type (lower third of the frame) ---------- */
+      .sect { position: absolute; left: 80px; top: 1410px; width: 860px; }
+      .sect .tagline {
+        font-family: "JetBrains Mono", monospace; font-size: 28px; letter-spacing: 0.18em; color: var(--redtxt);
+        font-weight: 800; overflow: hidden; height: 40px; text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+      }
+      .sect .tagline span { display: inline-block; }
+      .line { overflow: hidden; height: 158px; margin-top: -6px; }
+      .line > span {
+        display: inline-block; font-weight: 900; font-size: 132px; line-height: 158px; letter-spacing: -0.02em;
+        text-transform: uppercase; white-space: nowrap; position: relative;
+      }
+      .line .redtxt { color: var(--redtxt); }
+      .strike {
+        position: absolute; left: -12px; right: -12px; top: 52%; height: 34px; margin-top: -17px;
+        background: var(--red); transform-origin: 0 50%; transform: scaleX(0);
+      }
+      .chev { color: var(--redtxt); }
+
+      /* ---------- eyelids + blindfold bar (intro / outro) ---------- */
+      .lid { position: absolute; left: 0; width: 100%; height: 50%; background: #000; }
+      #lid-top { top: 0; }
+      #lid-bot { bottom: 0; }
+      #band {
+        position: absolute; left: 0; top: 943px; width: 100%; height: 34px; background: var(--red);
+        transform-origin: 50% 50%;
+        box-shadow: 0 0 40px rgba(232,38,63,0.55);
+      }
+      #flash { position: absolute; inset: 0; background: var(--red); opacity: 0; mix-blend-mode: screen; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="11.07" data-width="1080" data-height="1920">
+
+      <!-- footage + things pinned to the footage -->
+      <div id="stage">
+        <video id="a-roll" src="source.mp4" playsinline data-start="0" data-duration="11.07" data-has-audio="true"></video>
+        <div id="ret">
+          <div id="bloom"></div>
+          <div class="box">
+            <div class="c tl"></div><div class="c tr"></div><div class="c bl"></div><div class="c br"></div>
+          </div>
+          <div class="tag" id="ret-tag"><span class="pill">AWAKE</span><span class="id mono">ID·001 / 48</span></div>
+          <div class="lost" id="ret-lost">SIGNAL LOST</div>
+        </div>
+        <div class="pop" data-layout-ignore id="pop0">+1</div>
+        <div class="pop" data-layout-ignore id="pop1">+1</div>
+        <div class="pop" data-layout-ignore id="pop2">+1</div>
+        <div class="pop" data-layout-ignore id="pop3">+1</div>
+        <div class="pop" data-layout-ignore id="pop4">+1</div>
+        <div class="pop" data-layout-ignore id="pop5">+1</div>
+        <div class="pop" data-layout-ignore id="pop6">+1</div>
+        <div class="pop" data-layout-ignore id="pop7">+1</div>
+      </div>
+      <div id="vignette" class="clip" data-start="0" data-duration="11.07" data-track-index="1"></div>
+
+      <!-- HUD -->
+      <div id="hud" data-layout-allow-occlusion class="clip full" data-start="0" data-duration="11.07" data-track-index="2">
+        <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+        <div id="hud-left" data-layout-allow-occlusion>
+          <div class="lbl mono">OVER THE EDGE</div>
+          <div id="count" data-layout-allow-overlap data-layout-allow-occlusion>
+            <span class="n" id="n0">00</span><span class="n" id="n1">01</span><span class="n" id="n2">02</span>
+            <span class="n" id="n3">03</span><span class="n" id="n4">04</span><span class="n" id="n5">05</span>
+            <span class="n" id="n6">06</span><span class="n red" id="n7">07</span><span class="n red" id="n8">08</span>
+          </div>
+        </div>
+        <div id="hud-right" data-layout-allow-occlusion>
+          <div class="rec mono"><span class="dot" id="recdot"></span>THE HERD</div>
+          <div class="sub mono">FIELD STUDY Nº 01</div>
+        </div>
+        <div id="progress">
+          <div class="fill" id="pfill"></div>
+          <div class="tick" style="left: 22%"></div>
+          <div class="tick" style="left: 48.4%"></div>
+          <div class="tick" style="left: 68.2%"></div>
+          <div class="tick" style="left: 81.7%"></div>
+        </div>
+      </div>
+
+      <!-- kinetic type, one block per chapter -->
+      <div id="sA" class="sect clip" data-start="0.6" data-duration="1.8" data-track-index="3">
+        <div class="tagline"><span>01 — THE HERD</span></div>
+        <div class="line"><span>Eyes</span></div>
+        <div class="line"><span>shut.<i class="strike" id="strikeA"></i></span></div>
+      </div>
+      <div id="sB" class="sect clip" data-start="2.4" data-duration="3.0" data-track-index="3">
+        <div class="tagline"><span>02 — ONE WAKES UP</span></div>
+        <div class="line"><span>Eyes</span></div>
+        <div class="line"><span>open<b class="redtxt">.</b></span></div>
+      </div>
+      <div id="sC" class="sect clip" data-start="5.3" data-duration="2.3" data-track-index="3">
+        <div class="tagline"><span>03 — THE HERD PUSHES</span></div>
+        <div class="line"><span>Keep</span></div>
+        <div class="line"><span>moving <b class="chev" id="chev">›››</b></span></div>
+      </div>
+      <div id="sD" class="sect clip" data-start="7.55" data-duration="1.25" data-track-index="3">
+        <div class="tagline"><span>04 — THE PRICE</span></div>
+        <div class="line"><span class="redtxt">Pushed</span></div>
+        <div class="line"><span>off.</span></div>
+      </div>
+      <div id="sE" class="sect clip" data-start="8.85" data-duration="2.22" data-layout-allow-occlusion data-track-index="3">
+        <div class="tagline"><span>05 — YOUR MOVE</span></div>
+        <div class="line"><span>Think for</span></div>
+        <div class="line"><span>yourself<b class="redtxt">.</b></span></div>
+      </div>
+
+      <!-- eyelids + blindfold: open at the start, close at the end -->
+      <div id="lids" class="clip full" data-start="0" data-duration="11.07" data-track-index="4">
+        <div class="lid" id="lid-top" data-layout-allow-occlusion></div>
+        <div class="lid" id="lid-bot" data-layout-allow-occlusion></div>
+        <div id="band"></div>
+        <div id="flash"></div>
+      </div>
+    </div>
+
+    <script>
+      const D = 11.07;
+      const tl = gsap.timeline({ paused: true });
+
+      /* ---------- intro: blindfold bar draws, eyelids open ---------- */
+      tl.fromTo("#band", { scaleX: 0, scaleY: 1 }, { scaleX: 1, duration: 0.22, ease: "power3.out" }, 0);
+      tl.to("#lid-top", { yPercent: -100, duration: 0.6, ease: "power3.inOut" }, 0.22);
+      tl.to("#lid-bot", { yPercent: 100, duration: 0.6, ease: "power3.inOut" }, 0.22);
+      tl.to("#band", { scaleY: 0, opacity: 0, duration: 0.35, ease: "power2.in" }, 0.5);
+
+      /* ---------- camera: settle in, slow push, shake on the fall ---------- */
+      tl.fromTo("#stage", { scale: 1.12 }, { scale: 1.0, duration: 2.2, ease: "expo.out" }, 0.22);
+      tl.to("#stage", { scale: 1.05, duration: 5.1, ease: "none" }, 2.43);
+      tl.to("#stage", {
+        keyframes: { x: [0, -16, 13, -9, 7, -4, 2, 0], y: [0, 8, -6, 5, -3, 2, -1, 0] },
+        duration: 0.42, ease: "none",
+      }, 7.6);
+      tl.to("#stage", { scale: 1.0, duration: 3.4, ease: "power2.inOut" }, 7.6);
+
+      /* ---------- HUD ---------- */
+      tl.from(".corner", { opacity: 0, scale: 1.4, duration: 0.5, ease: "power3.out", stagger: 0.05 }, 0.45);
+      tl.from("#hud-left, #hud-right", { opacity: 0, y: -16, duration: 0.5, ease: "power3.out", stagger: 0.08 }, 0.55);
+      tl.from("#progress", { opacity: 0, duration: 0.4 }, 0.6);
+      tl.fromTo("#pfill", { scaleX: 0 }, { scaleX: 1, duration: D, ease: "none" }, 0);
+      for (let t = 0.6; t < D; t += 0.5) {
+        tl.set("#recdot", { opacity: 0.15 }, t);
+        tl.set("#recdot", { opacity: 1 }, t + 0.25);
+      }
+
+      // fall counter: one figure over the edge at each of these moments (measured from the footage)
+      const falls = [0.3, 1.63, 2.03, 3.93, 4.55, 6.95, 7.85, 9.07];
+      tl.set("#n0", { opacity: 1 }, 0);
+      falls.forEach((t, i) => {
+        tl.set("#n" + i, { opacity: 0 }, t);
+        tl.set("#n" + (i + 1), { opacity: 1 }, t);
+        tl.fromTo("#n" + (i + 1), { y: -14, scale: 1.25 }, { y: 0, scale: 1, duration: 0.3, ease: "back.out(3)" }, t);
+        if (i !== 6) {
+          tl.fromTo("#pop" + i, { opacity: 1, y: 0 }, { opacity: 0, y: -90, duration: 0.8, ease: "power2.out" }, t);
+        }
+      });
+
+      /* ---------- reticle: lock on the awake figure and follow it ---------- */
+      const track = [[2.433,430,1095],[2.533,420,1089],[2.633,416,1100],[2.733,416,1101],[2.833,418,1098],[2.933,420,1098],[3.033,420,1096],[3.133,420,1096],[3.233,419,1096],[3.333,416,1096],[3.433,408,1095],[3.533,397,1095],[3.633,387,1098],[3.733,388,1096],[3.833,388,1096],[3.933,393,1098],[4.033,404,1095],[4.133,404,1096],[4.233,409,1096],[4.333,417,1096],[4.433,421,1098],[4.533,437,1095],[4.633,451,1095],[4.733,460,1095],[4.833,474,1094],[4.933,478,1095],[5.033,485,1096],[5.133,497,1094],[5.233,503,1095],[5.333,518,1094],[5.433,532,1091],[5.533,538,1094],[5.633,550,1092],[5.733,557,1092],[5.833,565,1094],[5.933,579,1092],[6.033,587,1093],[6.133,598,1090],[6.233,612,1090],[6.333,617,1094],[6.433,629,1092],[6.533,640,1090],[6.633,647,1092],[6.733,661,1089],[6.833,670,1092],[6.933,677,1090],[7.033,691,1089],[7.133,698,1092],[7.233,710,1092],[7.333,724,1089],[7.433,749,1081],[7.533,790,1065]];
+      tl.set("#ret", { x: track[0][1], y: track[0][2] }, 0);
+      for (let i = 1; i < track.length; i++) {
+        const [t0] = track[i - 1];
+        const [t1, x, y] = track[i];
+        tl.to("#ret", { x, y, duration: t1 - t0, ease: "none" }, t0);
+      }
+      // lock-on at 2.43 (the hit in the music)
+      tl.set("#ret", { opacity: 1 }, 2.43);
+      tl.fromTo("#bloom", { opacity: 0.9, scale: 0.4 }, { opacity: 0, scale: 1.6, duration: 0.7, ease: "power2.out" }, 2.43);
+      tl.fromTo("#ret .box", { scale: 1.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "expo.out" }, 2.43);
+      tl.fromTo("#ret .c", { borderColor: "#e8263f" }, { borderColor: "#f4f4f2", duration: 0.4 }, 2.6);
+      tl.from("#ret-tag", { opacity: 0, x: -30, duration: 0.35, ease: "power3.out" }, 2.6);
+      // slight "breathing" of the brackets while it walks
+      tl.to("#ret .box", { scale: 1.04, duration: 0.5, ease: "sine.inOut", yoyo: true, repeat: 7 }, 3.1);
+      // pushed off: reticle turns red, jitters, loses signal
+      tl.set("#ret .c", { borderColor: "#e8263f" }, 7.5);
+      tl.set("#ret-tag", { opacity: 0 }, 7.5);
+      tl.set("#ret-lost", { opacity: 1 }, 7.5);
+      tl.to("#ret .box", { keyframes: { x: [0, 10, -12, 8, -6, 0], scaleY: [1, 0.6, 1.1, 0.3, 0.8, 0.05] }, duration: 0.45, ease: "none" }, 7.55);
+      tl.set("#ret-lost", { opacity: 0 }, 7.7);
+      tl.set("#ret-lost", { opacity: 1 }, 7.78);
+      tl.set("#ret-lost", { opacity: 0 }, 7.86);
+      tl.set("#ret-lost", { opacity: 1 }, 7.94);
+      tl.to("#ret", { opacity: 0, duration: 0.3 }, 8.75);
+      tl.fromTo("#flash", { opacity: 0.38 }, { opacity: 0, duration: 0.5, ease: "power2.out", immediateRender: false }, 7.6);
+
+      /* ---------- kinetic type ---------- */
+      function inSect(id, t) {
+        tl.from(`#${id} .tagline span`, { yPercent: 110, duration: 0.35, ease: "power3.out" }, t);
+        tl.from(`#${id} .line > span`, { yPercent: 105, duration: 0.5, ease: "expo.out", stagger: 0.09 }, t + 0.06);
+      }
+      function outSect(id, t) {
+        tl.to(`#${id} .line > span, #${id} .tagline span`, { yPercent: -110, duration: 0.3, ease: "power3.in", stagger: 0.04 }, t);
+      }
+      inSect("sA", 0.6);
+      tl.to("#strikeA", { scaleX: 1, duration: 0.35, ease: "power3.inOut" }, 1.35);
+      outSect("sA", 2.0);
+
+      inSect("sB", 2.43);
+      tl.fromTo("#sB .line:nth-child(3) > span", { color: "#e8263f" }, { color: "#f4f4f2", duration: 0.6 }, 2.6);
+      outSect("sB", 5.0);
+
+      inSect("sC", 5.3);
+      tl.fromTo("#chev", { x: -20 }, { x: 18, duration: 0.45, ease: "power1.inOut", yoyo: true, repeat: 3 }, 5.5);
+      outSect("sC", 7.25);
+
+      inSect("sD", 7.55);
+      tl.to("#sD .line > span", { keyframes: { x: [0, -10, 8, -5, 3, 0] }, duration: 0.35, ease: "none" }, 7.95);
+      outSect("sD", 8.5);
+
+      inSect("sE", 8.85);
+
+      /* ---------- outro: eyelids close back onto the blindfold ---------- */
+      tl.set("#band", { scaleY: 1 }, 10.45);
+      tl.fromTo("#band", { scaleX: 0, opacity: 1 }, { scaleX: 1, duration: 0.22, ease: "power3.out", immediateRender: false }, 10.45);
+      tl.to("#lid-top", { yPercent: 0, duration: 0.4, ease: "power3.inOut" }, 10.58);
+      tl.to("#lid-bot", { yPercent: 0, duration: 0.4, ease: "power3.inOut" }, 10.58);
+      tl.to("#band", { boxShadow: "0 0 90px rgba(232,38,63,0.9)", duration: 0.2 }, 10.85);
+
+      tl.set({}, {}, D);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
