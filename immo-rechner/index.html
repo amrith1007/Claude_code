@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rental property cashflow</title>
+<meta name="claude:search" content="An interactive calculator for a buy-to-let apartment. Enter purchase price, rent, running costs, loans and tax rate, then see the monthly cashflow before and after tax, break-even years, property value against remaining loan and a year-by-year table. Styled like a precision instrument with a year scale and orange pointer. Also called a real estate investment calculator or Immobilien-Kalkulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e9eaec,#141517);--card:light-dark(#f7f7f8,#1c1d20);--ink:light-dark(#0b0b0c,#ececee);--mut:light-dark(#585c63,#9ea2aa);
+--line:light-dark(#cdd0d5,#2e3036);--face:#0b0b0c;--faceink:#f1f1f2;--facemut:#9a9ea6;--acc:#ff4f00;
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00a383,#00a888);
+--neg:light-dark(#c0302f,#ff6b6b);--pos:light-dark(#006c10,#2bc243)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+/* instrument face */
+.face{background:var(--face);color:var(--faceink);padding:26px 0 18px}
+.face h1{font-size:clamp(28px,4.5vw,46px);line-height:1.05;font-weight:500;margin:0 0 6px;letter-spacing:-.01em}
+.face .sub{color:var(--facemut);margin:0 0 22px;font-size:15px}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin-bottom:22px}
+.readout div span{display:block;color:var(--facemut);font-size:13px}
+.readout b{font-size:clamp(20px,2.6vw,28px);font-weight:500;font-variant-numeric:tabular-nums}
+.readout .hero b{color:var(--acc);font-size:clamp(30px,4.4vw,44px);line-height:1.1}
+.readout .hero span{color:var(--faceink)}
+.scale{position:relative;padding-top:30px}
+.scale input{width:100%;margin:0;height:44px;background:transparent;appearance:none;-webkit-appearance:none;cursor:pointer}
+.scale input::-webkit-slider-runnable-track{height:2px;background:#5a5d63}
+.scale input::-moz-range-track{height:2px;background:#5a5d63}
+.scale input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:30px;margin-top:-14px;background:var(--acc);border:0;border-radius:3px}
+.scale input::-moz-range-thumb{width:20px;height:30px;background:var(--acc);border:0;border-radius:3px}
+.ticks,.marks{position:relative;height:18px;margin:0 10px}
+.ticks span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--facemut);font-variant-numeric:tabular-nums}
+.ticks span::before{content:"";position:absolute;left:50%;top:-12px;height:7px;border-left:1px solid #5a5d63}
+.marks{position:absolute;top:0;left:0;right:0}
+.marks span{position:absolute;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:var(--faceink);display:flex;flex-direction:column;align-items:center}
+.marks span::after{content:"";width:1px;height:12px;background:var(--faceink);margin-top:2px}
+.legendm{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px;color:var(--facemut)}
+.legendm b{color:var(--faceink);font-weight:500}
+/* layout */
+main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;padding-top:24px;padding-bottom:40px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:20px;font-weight:500;margin:0 0 12px;line-height:1.2}
+h3{font-size:16px;font-weight:500;margin:0 0 10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+/* inputs */
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.btn{min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+summary{cursor:pointer;padding:12px 16px;font-weight:500;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--mut);font-size:20px}
+details[open] summary::after{content:"–"}
+summary small{color:var(--mut);font-weight:400;margin-left:auto;margin-right:12px;font-variant-numeric:tabular-nums}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 16px 16px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f.full{grid-column:1/-1}
+.f label{font-size:14px;line-height:1.25}
+.f label i{display:block;font-style:normal;color:var(--mut);font-size:13px}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:auto}
+.inp:focus-within{border-color:var(--acc)}
+.inp input,.inp select{border:0;background:transparent;font-size:16px;padding:9px 10px;width:100%;min-height:42px;outline:none;font-variant-numeric:tabular-nums}
+.inp em{font-style:normal;color:var(--mut);padding-right:10px;font-size:14px;white-space:nowrap}
+.hint{grid-column:1/-1;font-size:13px;color:var(--mut);margin:-4px 0 0}
+.item{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px dashed var(--line);border-radius:8px}
+.item .head{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+.item .head .inp{flex:1}
+.del{min-height:44px;min-width:44px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;color:var(--mut)}
+.add{grid-column:1/-1}
+/* outputs */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.kpis div{padding:12px 14px;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
+.kpis span{display:block;font-size:13px;color:var(--mut);line-height:1.3}
+.kpis b{display:block;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpis small{color:var(--mut);font-size:13px}
+.neg{color:var(--neg)}
+.flow{display:grid;gap:6px;font-variant-numeric:tabular-nums}
+.flow div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.flow div.t{font-weight:500;border-bottom:2px solid var(--ink)}
+.flow div.t:last-child{border-bottom:0;color:var(--acc)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y}
+.chart svg text{font:12px Geist,system-ui,sans-serif;fill:var(--mut)}
+.chart svg text.lab{fill:var(--ink);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .1s;font-variant-numeric:tabular-nums;z-index:2}
+.tip b{font-weight:500}
+.tip i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--mut);font-size:13px;vertical-align:bottom;white-space:normal;min-width:84px}
+th:first-child,td:first-child{text-align:left;min-width:0}
+tr.sel td{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+tbody tr{cursor:pointer}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:min(560px,92vw);padding:18px}
+dialog textarea{width:100%;height:220px;font:13px ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+#status{font-size:13px;color:var(--mut);min-height:20px}
+footer{color:var(--mut);font-size:13px;padding:0 0 30px}
+@media(max-width:600px){.fields,.item{grid-template-columns:minmax(0,1fr)}.marks span{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="face">
+  <div class="wrap">
+    <h1 id="title">Rental property</h1>
+    <p class="sub" id="sub"></p>
+    <div class="readout" id="readout"></div>
+    <div class="scale">
+      <div class="marks" id="marks"></div>
+      <input type="range" id="year" min="0" max="29" value="9" aria-label="Year to look at">
+      <div class="ticks" id="ticks"></div>
+    </div>
+    <div class="legendm" id="mlegend"></div>
+  </div>
+</section>
+
+<main class="wrap">
+  <aside>
+    <h2>Your figures</h2>
+    <div class="tools">
+      <button class="btn" id="undo" type="button">Undo</button>
+      <button class="btn" id="reset" type="button">Reset to spreadsheet</button>
+      <button class="btn" id="io" type="button">Save / load</button>
+    </div>
+    <p id="status">Changes are saved in this browser.</p>
+    <div id="form"></div>
+  </aside>
+
+  <div>
+    <h2>Today: first year</h2>
+    <div class="kpis" id="today"></div>
+    <div class="two">
+      <div class="panel"><h3>Monthly cashflow, year 1</h3><div class="flow" id="flow"></div></div>
+      <div class="panel"><h3 id="fyh">Monthly cashflow</h3><div class="flow" id="flowF"></div></div>
+    </div>
+
+    <div class="panel">
+      <h3>Monthly cashflow per year</h3>
+      <div class="legend" id="lg1"></div>
+      <div class="chart"><svg id="c1" height="260"></svg><div class="tip"></div></div>
+    </div>
+    <div class="panel">
+      <h3>Property value against remaining loan</h3>
+      <div class="legend" id="lg2"></div>
+      <div class="chart"><svg id="c2" height="260"></svg><div class="tip"></div></div>
+    </div>
+    <div class="panel">
+      <h3>Cumulative cashflow after tax</h3>
+      <div class="legend" id="lg3"></div>
+      <div class="chart"><svg id="c3" height="240"></svg><div class="tip"></div></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <h3 style="margin:0">Year by year <small style="color:var(--mut);font-weight:400">(€ per month unless marked p.a. / year end)</small></h3>
+        <button class="btn" id="csv" type="button">Copy table</button>
+      </div>
+      <div class="scroll"><table id="tbl"></table></div>
+    </div>
+  </div>
+</main>
+<footer class="wrap">Calculation follows the logic of the uploaded spreadsheet (yearly steps, first year counted as a full year). No guarantee of correctness; not tax, legal or financial advice.</footer>
+
+<dialog id="dlg">
+  <h3>Save or load your figures</h3>
+  <p style="font-size:14px;color:var(--mut);margin-top:0">Copy this text to keep a scenario, or paste a saved one and press Load.</p>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div class="tools" style="margin:10px 0 0">
+    <button class="btn" id="copyj" type="button">Copy</button>
+    <button class="btn pri" id="loadj" type="button">Load</button>
+    <button class="btn" id="closej" type="button">Close</button>
+  </div>
+</dialog>
+
+<script>
+{
+const KEY='immo-cf-v1';
+const DEF={
+  address:'U6 4, 68161 Mannheim',date:'2025-10-01',area:85.6,price:340000,
+  broker:0,notary:1.5,registry:0.5,transferTax:5,otherFees:0,
+  rentSqm:14.5,rentParking:0,rentOther:0,
+  hgUml:180,propTax:5,umlOther:0,
+  hgNonUml:60,wegReserve:60,weg:35,sev:35,ownReserve:0,vacancy:0,
+  afaRate:3.5,buildingShare:90,taxRate:35,
+  costInc:2,rentInc:3,valueInc:2,horizon:30,view:9,
+  loans:[{name:'Loan I',amount:365000,rate:3.88,repay:1.5,fixedUntil:'',nextRate:''}],
+  invest:[{name:'Kitchen',cost:5000,cap:'yes',value:4000}],
+  capex:[]
+};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S;
+try{S=Object.assign(clone(DEF),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=clone(DEF)}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=x=>{const v=parseFloat(String(x).replace(',','.'));return isFinite(v)?v:0};
+const p=x=>n(x)/100;
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const eur0=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const num1=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+const num2=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const E=v=>eur0.format(Math.round(v)===0?0:v);
+const Es=v=>(v>0.5?'+':'')+E(v);
+const P=v=>isFinite(v)?num2.format(v*100)+' %':'n/a';
+const cls=v=>v<-0.5?' class="neg"':'';
+
+/* ---------- model: same steps as the spreadsheet ---------- */
+function calc(s){
+  const y0=parseInt(String(s.date).slice(0,4))||new Date().getFullYear();
+  const price=n(s.price),area=n(s.area);
+  const fees=price*(p(s.broker)+p(s.notary)+p(s.registry)+p(s.transferTax)+p(s.otherFees));
+  const invCost=sum(s.invest,i=>n(i.cost)),invValue=sum(s.invest,i=>n(i.value)),invCap=sum(s.invest,i=>i.cap==='yes'?n(i.cost):0);
+  const total=price+fees+invCost,loanSum=sum(s.loans,l=>n(l.amount)),equity=total-loanSum;
+  const nkm0=area*n(s.rentSqm)+n(s.rentParking)+n(s.rentOther);
+  const uml0=n(s.hgUml)+n(s.propTax)+n(s.umlOther);
+  const nonUml0=n(s.hgNonUml)+n(s.weg)+n(s.sev);
+  const own0=area*n(s.ownReserve)/12,vac=p(s.vacancy),tax=p(s.taxRate);
+  const afaBase=p(s.buildingShare)*(price+fees)+invCap;
+  const L=s.loans.map(l=>({debt:n(l.amount),ann:0,l}));
+  const rows=[];let nkm=nkm0,cum=0,afaCum=0,value=price+invValue;
+  for(let t=0;t<60;t++){
+    const year=y0+t,g=(1+p(s.costInc))**t;
+    if(t>0)nkm*=1+p(s.rentInc);
+    const uml=uml0*g,warm=nkm+uml,opex=(uml0+nonUml0)*g,own=own0*g,vacR=vac*warm;
+    const capex=sum(s.capex.filter(c=>n(c.year)===year),c=>n(c.amount));
+    let intr=0,rep=0,dS=0,dE=0;
+    for(const o of L){
+      const fu=n(o.l.fixedUntil),r=(fu&&year>fu&&String(o.l.nextRate).trim()!=='')?p(o.l.nextRate):p(o.l.rate);
+      const i=r*o.debt,tl=t===0?Math.min(o.debt,p(o.l.repay)*o.debt):Math.min(o.debt,Math.max(o.ann-i,0));
+      o.ann=i+tl;dS+=o.debt;intr+=i;rep+=tl;o.debt=Math.max(o.debt-tl,0);dE+=o.debt;
+    }
+    const afa=Math.max(0,Math.min(p(s.afaRate)*afaBase,afaBase-afaCum));afaCum+=afa;
+    const intM=intr/12,repM=rep/12,costs=opex+own+vacR+capex/12;
+    const cfOp=warm-costs-intM-repM;
+    const taxable=warm-opex-capex/12-intM-afa/12,taxM=tax*taxable,cf=cfOp-taxM;
+    cum+=12*cf;
+    const vS=value;value*=1+p(s.valueInc);
+    rows.push({year,t,nkm,uml,warm,opex,own,vacR,capex,costs,intM,repM,cfOp,afaM:afa/12,taxable,taxM,cf,cum,cumEk:cum-equity,
+      vS,vE:value,dS,dE,net:value-dE,wealth:value-dE-equity+cum,
+      maxInt:dS>0?(intM+cf/(1-tax))*12/dS:NaN,rate:dS>0?intr/dS:NaN});
+  }
+  const r0=rows[0],first=f=>{const r=rows.find(f);return r?r.year:null};
+  const nonUmlAll=nonUml0+own0+vac*r0.warm;
+  const gain=12*(r0.repM+r0.cf)+(r0.vE-r0.vS);
+  const be=rows.findIndex(r=>r.cf>0);
+  return {y0,rows,price,fees,invCost,total,loanSum,equity,nkm0,uml0,nonUmlAll,afaBase,
+    gross:nkm0*12/price,factor:price/(nkm0*12),net:(nkm0*12-12*nonUmlAll)/total,
+    gain,gainNoApp:12*(r0.repM+r0.cf),roe:equity>0?gain/equity:NaN,
+    cap:loanSum?sum(s.loans,l=>(p(l.rate)+p(l.repay))*n(l.amount))/12:0,
+    beCF:be>=0?rows[be].year:null,cumBefore:be>0?rows[be-1].cum:0,
+    beCum:first(r=>r.cum>0),beEk:first(r=>r.cumEk>0),repaid:first(r=>r.dE<0.5),
+    recReserve:area?((p(s.buildingShare)*price)*(1.5/80)-12*n(s.wegReserve))/area:0};
+}
+
+/* ---------- form ---------- */
+const SECTIONS=[
+  {t:'Property',open:true,f:[
+    ['address','Address','','text',1],['date','Purchase date','Kaufdatum','date'],
+    ['area','Living area','Wohnfläche','m²'],['price','Purchase price','Kaufpreis','€'],['horizon','Years to show','Betrachtungszeitraum','years']]},
+  {t:'Purchase costs',sum:R=>E(R.fees),f:[
+    ['transferTax','Property transfer tax','Grunderwerbsteuer','%'],['notary','Notary','Notar','%'],
+    ['registry','Land registry','Grundbuchamt','%'],['broker','Broker','Makler','%'],['otherFees','Other','Sonstige','%']]},
+  {t:'Rent',open:true,sum:R=>E(R.nkm0)+' /m',f:[
+    ['rentSqm','Cold rent per m²','Kaltmiete pro m²','€/m²'],['rentParking','Parking','Stellplätze','€/m'],
+    ['rentOther','Other rent','Sonstiges','€/m'],['rentInc','Rent increase','Mietsteigerung','% p.a.']]},
+  {t:'Running costs',sum:R=>E(R.uml0+R.nonUmlAll)+' /m',f:[
+    ['hgUml','Service charge, passed to tenant','Hausgeld umlagefähig','€/m'],['propTax','Property tax','Grundsteuer','€/m'],
+    ['umlOther','Other passed-on costs','Sonstige umlagefähig','€/m'],['hgNonUml','Service charge, owner pays','Hausgeld nicht umlagefähig','€/m'],
+    ['wegReserve','of which reserve fund','davon WEG-Rücklage','€/m'],['weg','Owners\' association fee','WEG-Verwaltung','€/m'],
+    ['sev','Rental management','SEV-Verwaltung','€/m'],['ownReserve','Own maintenance reserve','Eigene Rücklage','€/m² p.a.'],
+    ['vacancy','Allowance for vacancy','Kalk. Mietausfall','% warm'],['costInc','Cost increase','Kostensteigerung','% p.a.']],
+    hint:R=>`Suggested own reserve: ${num2.format(Math.max(0,R.recReserve))} €/m² p.a. Passed-on costs are added to rent and paid out again, so they don't change the cashflow.`},
+  {t:'Loans',open:true,sum:R=>E(R.loanSum),list:'loans'},
+  {t:'Tax',f:[
+    ['taxRate','Personal marginal tax rate','Grenzsteuersatz','%'],['afaRate','Depreciation rate','AfA-Satz','% p.a.'],
+    ['buildingShare','Building share of price','Anteil Gebäude','%']],hint:R=>`Depreciation base: ${E(R.afaBase)} (building share of price and purchase costs, plus capitalised investments).`},
+  {t:'Value and investments',sum:R=>R.invCost?E(R.invCost):'',f:[['valueInc','Value increase','Wertsteigerung','% p.a.']],list:'invest'},
+  {t:'Planned repairs',sum:R=>S.capex.length?S.capex.length+' planned':'',list:'capex'}
+];
+const LISTS={
+  loans:{add:'Add a loan',blank:()=>({name:'Loan '+(S.loans.length+1),amount:0,rate:4,repay:2,fixedUntil:'',nextRate:''}),
+    f:[['amount','Amount','Darlehenssumme','€'],['rate','Interest rate','Zinssatz','%'],['repay','Initial repayment','Anfängliche Tilgung','%'],
+       ['fixedUntil','Fixed rate until','Zinsbindung bis','year'],['nextRate','Rate after that','Anschlusszins','%']]},
+  invest:{add:'Add an initial investment',blank:()=>({name:'Investment',cost:0,cap:'yes',value:0}),
+    f:[['cost','Cost','Kosten','€'],['value','Adds to value','Wertsteigerung','€'],['cap','Depreciate with building','Aktivieren','sel']]},
+  capex:{add:'Add a planned repair',blank:()=>({name:'Repair',year:new Date().getFullYear()+5,amount:5000}),
+    f:[['year','Year','Jahr','year'],['amount','Cost','Kosten','€']]}
+};
+function field(id,label,de,unit,full,val,attrs){
+  const type=unit==='text'?'text':unit==='date'?'date':'number';
+  const ctl=unit==='sel'?`<select ${attrs}><option value="yes"${val==='yes'?' selected':''}>Yes</option><option value="no"${val!=='yes'?' selected':''}>No</option></select>`
+    :`<input type="${type}" ${type==='number'?'inputmode="decimal" step="any"':''} ${attrs} value="${esc(val)}">`;
+  const u=['text','date','sel','year'].includes(unit)?'':`<em>${esc(unit)}</em>`;
+  return `<div class="f${full?' full':''}"><label for="${id}">${esc(label)}${de?`<i>${esc(de)}</i>`:''}</label><div class="inp">${ctl}${u}</div></div>`;
+}
+function listHTML(k){
+  const L=LISTS[k];
+  return S[k].map((it,i)=>`<div class="item"><div class="head"><div class="inp"><input type="text" aria-label="Name" data-l="${k}" data-i="${i}" data-k="name" value="${esc(it.name)}"></div><button class="del" type="button" data-del="${k}" data-i="${i}" aria-label="Remove ${esc(it.name)}">✕</button></div>`+
+    L.f.map(([f,l,de,u])=>field(`${k}${i}${f}`,l,de,u,0,it[f],`id="${k}${i}${f}" data-l="${k}" data-i="${i}" data-k="${f}"`)).join('')+'</div>').join('')+
+    `<button class="btn add" type="button" data-add="${k}">${esc(L.add)}</button>`;
+}
+function renderForm(){
+  $('form').innerHTML=SECTIONS.map((s,j)=>`<details${s.open?' open':''} data-j="${j}"><summary>${esc(s.t)}<small id="sum${j}"></small></summary><div class="fields">`+
+    (s.f||[]).map(([id,l,de,u,full])=>field(id,l,de,u,full,S[id],`id="${id}" data-id="${id}"`)).join('')+
+    (s.hint?`<p class="hint" id="hint${j}"></p>`:'')+(s.list?`<div class="full" style="grid-column:1/-1;display:grid;gap:10px" id="list-${s.list}">${listHTML(s.list)}</div>`:'')+'</div></details>').join('');
+}
+
+/* ---------- charts ---------- */
+function ticks(lo,hi,c){
+  if(hi===lo){hi+=1;lo-=1}
+  const raw=(hi-lo)/c,m=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*m).find(k=>k>=raw);
+  const out=[];for(let v=Math.floor(lo/st)*st;v<=hi+st*1e-9;v+=st)out.push(+v.toFixed(6));
+  if(out[out.length-1]<hi)out.push(out[out.length-1]+st);return out;
+}
+const kfmt=v=>Math.abs(v)>=1e6?num1.format(v/1e6)+' M':Math.abs(v)>=1e4?num1.format(v/1e3)+'k':new Intl.NumberFormat('de-DE').format(v);
+function chart(id,series,R,H){
+  const svg=$(id),box=svg.parentNode,tip=box.querySelector('.tip');
+  const W=svg.clientWidth||640,h=+svg.getAttribute('height'),rows=R.rows.slice(0,H);
+  const narrow=W<520,m={l:56,r:narrow?12:104,t:10,b:26};
+  const vals=series.flatMap(s=>rows.map(r=>r[s.k]));
+  const tk=ticks(Math.min(0,...vals),Math.max(0,...vals),5),lo=tk[0],hi=tk[tk.length-1];
+  const x=i=>m.l+i*(W-m.l-m.r)/Math.max(1,rows.length-1),y=v=>m.t+(hi-v)*(h-m.t-m.b)/(hi-lo);
+  let g=tk.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="${v===0?1.5:1}" ${v===0?'style="stroke:var(--mut)"':''}/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${kfmt(v)}</text>`).join('');
+  const step=rows.length>20?5:rows.length>10?2:1;
+  g+=rows.map((r,i)=>(r.year%step===0||i===0)?`<text x="${x(i)}" y="${h-6}" text-anchor="middle">${r.year}</text>`:'').join('');
+  const sel=Math.min(S.view,rows.length-1);
+  g+=`<line x1="${x(sel)}" x2="${x(sel)}" y1="${m.t}" y2="${h-m.b}" stroke="var(--acc)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  g+=series.map(s=>`<path d="${rows.map((r,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(r[s.k]).toFixed(1)).join('')}" fill="none" stroke="var(${s.c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
+  if(!narrow){
+    const ends=series.map(s=>({s,y:y(rows[rows.length-1][s.k])})).sort((a,b)=>a.y-b.y);
+    for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
+    g+=ends.map(e=>`<text class="lab" x="${W-m.r+8}" y="${e.y+4}">${esc(e.s.short||e.s.l)}</text>`).join('');
+  }
+  g+=`<line class="hx" y1="${m.t}" y2="${h-m.b}" stroke="var(--ink)" stroke-width="1" opacity="0"/>`+series.map((s,j)=>`<circle class="hd" data-j="${j}" r="4.5" fill="var(${s.c})" stroke="var(--card)" stroke-width="2" opacity="0"/>`).join('');
+  g+=`<rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${h}" fill="transparent"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${h}`);svg.innerHTML=g;
+  const idx=ev=>{const b=svg.getBoundingClientRect();return Math.max(0,Math.min(rows.length-1,Math.round((ev.clientX-b.left-m.l)/((W-m.l-m.r)/Math.max(1,rows.length-1)))))};
+  svg.onpointermove=ev=>{
+    const i=idx(ev),r=rows[i],hx=svg.querySelector('.hx');
+    hx.setAttribute('x1',x(i));hx.setAttribute('x2',x(i));hx.setAttribute('opacity',.35);
+    svg.querySelectorAll('.hd').forEach(c=>{const s=series[c.dataset.j];c.setAttribute('cx',x(i));c.setAttribute('cy',y(r[s.k]));c.setAttribute('opacity',1)});
+    tip.innerHTML=`<b>${r.year}</b> · year ${r.t+1}<br>`+series.map(s=>`<i style="background:var(${s.c})"></i>${esc(s.l)}: <b>${E(r[s.k])}</b>`).join('<br>');
+    tip.style.opacity=1;const tw=tip.offsetWidth,px=x(i);
+    tip.style.left=(px+tw+16>W?px-tw-12:px+12)+'px';tip.style.top='8px';
+  };
+  svg.onpointerleave=()=>{tip.style.opacity=0;svg.querySelectorAll('.hd,.hx').forEach(e=>e.setAttribute('opacity',0))};
+  svg.onclick=ev=>setView(idx(ev));
+}
+const C1=[{k:'cfOp',l:'Operating cashflow',short:'Operating',c:'--s1'},{k:'cf',l:'Cashflow after tax',short:'After tax',c:'--s2'}];
+const C2=[{k:'vE',l:'Property value',short:'Value',c:'--s1'},{k:'dE',l:'Remaining loan',short:'Loan',c:'--s2'},{k:'net',l:'Your equity (value − loan)',short:'Equity',c:'--s3'}];
+const C3=[{k:'cum',l:'Cumulative cashflow',short:'Cashflow',c:'--s1'},{k:'cumEk',l:'Incl. own capital paid in',short:'Incl. capital',c:'--s2'}];
+const legend=(id,ss)=>$(id).innerHTML=ss.map(s=>`<span><i style="background:var(${s.c})"></i>${esc(s.l)}</span>`).join('');
+
+/* ---------- output ---------- */
+let R;
+function kp(l,v,sub,neg){return `<div><span>${l}</span><b${neg?' class="neg"':''}>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`}
+function flowHTML(r,label){
+  const L=[['Warm rent',r.warm],['− Running costs',-r.costs],['− Interest',-r.intM],['− Repayment',-r.repM],['= Operating cashflow',r.cfOp,1],['− Tax (negative = refund)',-r.taxM],['= Cashflow after tax',r.cf,1]];
+  return L.map(([l,v,t])=>`<div${t?' class="t"':''}><span>${l}</span><b${cls(v)}>${Es(v)}</b></div>`).join('');
+}
+function render(){
+  R=calc(S);
+  const H=Math.max(5,Math.min(60,Math.round(n(S.horizon))||30));
+  S.view=Math.max(0,Math.min(H-1,S.view|0));
+  const r0=R.rows[0],rv=R.rows[S.view];
+  $('title').textContent=S.address||'Rental property';
+  $('sub').textContent=`Bought ${R.y0} · ${E(R.price)} · ${num1.format(n(S.area))} m² · loan ${E(R.loanSum)} · own capital ${E(R.equity)}`;
+  $('readout').innerHTML=
+    `<div class="hero"><span>Cashflow after tax per month in ${rv.year}</span><b>${Es(rv.cf)}</b></div>`+
+    `<div><span>Property value</span><b>${E(rv.vE)}</b></div><div><span>Remaining loan</span><b>${E(rv.dE)}</b></div>`+
+    `<div><span>Wealth gained by then</span><b>${Es(rv.wealth)}</b></div><div><span>Cumulative cashflow</span><b>${Es(rv.cum)}</b></div>`+
+    `<div><span>Break-even interest rate</span><b>${P(rv.maxInt)}</b></div>`;
+  const yr=$('year');yr.max=H-1;yr.value=S.view;yr.setAttribute('aria-valuetext',`${rv.year}, year ${S.view+1}`);
+  const pos=t=>`${t/(H-1)*100}%`,st=H>30?10:5;
+  $('ticks').innerHTML=R.rows.slice(0,H).filter(r=>r.t===0||r.year%st===0||r.t===H-1).filter((r,i,a)=>!(r.t===H-1&&a.length>1&&r.year-a[a.length-2].year<st/2)).map(r=>`<span style="left:${pos(r.t)}">${r.year}</span>`).join('');
+  const ms=[['A','Cashflow after tax turns positive',R.beCF],['B','Cumulative cashflow turns positive',R.beCum],['C','Own capital earned back',R.beEk],['D','Loan repaid',R.repaid]];
+  $('marks').innerHTML=ms.filter(m=>m[2]&&m[2]-R.y0<H).map(m=>`<span style="left:${pos(m[2]-R.y0)}" title="${m[1]}">${m[0]}</span>`).join('');
+  $('mlegend').innerHTML=ms.map(m=>`<span>${m[0]} · ${m[1]}: <b>${m[2]??'not within 60 years'}</b></span>`).join('')+`<span>Horizon: <b>${H} years</b></span>`;
+  $('today').innerHTML=
+    kp('Total investment',E(R.total),`price ${E(R.price)} + costs ${E(R.fees+R.invCost)}`)+
+    kp('Loan / own capital',E(R.loanSum),`own capital ${E(R.equity)}`)+
+    kp('Net cold rent',E(R.nkm0)+' /m',`${E(R.nkm0*12)} p.a.`)+
+    kp('Gross yield',P(R.gross),`factor ${num1.format(R.factor)}`)+
+    kp('Net yield',P(R.net),'after owner costs, on total investment')+
+    kp('Debt service',E(R.cap)+' /m',`interest + repayment`)+
+    kp('Cashflow after tax',Es(r0.cf)+' /m',`operating ${Es(r0.cfOp)} /m`,r0.cf<0)+
+    kp('Wealth gain p.a.',Es(R.gain),`${Es(R.gainNoApp)} without value increase`)+
+    kp('Return on own capital',isFinite(R.roe)?P(R.roe):'n/a',R.equity<=0?'no own capital invested':'wealth gain ÷ own capital')+
+    kp('Cumulative cashflow until break-even',Es(R.cumBefore),R.beCF?`cashflow positive from ${R.beCF}`:'never positive');
+  $('flow').innerHTML=flowHTML(r0);
+  $('fyh').textContent=`Monthly cashflow, ${rv.year}`;$('flowF').innerHTML=flowHTML(rv);
+  SECTIONS.forEach((s,j)=>{const e=$('sum'+j);if(e)e.textContent=s.sum?s.sum(R):'';const h=$('hint'+j);if(h)h.textContent=s.hint(R)});
+  chart('c1',C1,R,H);chart('c2',C2,R,H);chart('c3',C3,R,H);
+  const cols=[['Year','year'],['Warm rent','warm'],['Running costs','costs',-1],['Interest','intM',-1],['Repayment','repM',-1],['Operating cashflow','cfOp'],['Tax','taxM',-1],['Cashflow after tax','cf'],['Cumulative cashflow','cum'],['Value (year end)','vE'],['Loan (year end)','dE'],['Equity (year end)','net']];
+  $('tbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>`+
+    R.rows.slice(0,H).map(r=>`<tr data-t="${r.t}"${r.t===S.view?' class="sel"':''}>`+cols.map(([_,k,s])=>k==='year'?`<td>${r.year}</td>`:`<td${cls((s||1)*r[k])}>${E((s||1)*r[k])}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  R.cols=cols;R.H=H;
+}
+function setView(t){S.view=t;save(false);render()}
+
+/* ---------- state ---------- */
+const hist=[];let tmr;
+function save(snap=true){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(snap){clearTimeout(tmr);tmr=setTimeout(()=>{const j=JSON.stringify(S);if(hist[hist.length-1]!==j)hist.push(j);if(hist.length>80)hist.shift()},350)}
+}
+hist.push(JSON.stringify(S));
+function load(obj){S=Object.assign(clone(DEF),obj);renderForm();render();save()}
+const status=t=>{$('status').textContent=t;clearTimeout(status.t);status.t=setTimeout(()=>$('status').textContent='Changes are saved in this browser.',3000)};
+
+$('form').addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.id){S[el.dataset.id]=el.type==='number'?el.value:el.value}
+  else if(el.dataset.l){S[el.dataset.l][+el.dataset.i][el.dataset.k]=el.value}
+  else return;
+  render();save();
+});
+$('form').addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'),d=e.target.closest('[data-del]');
+  if(a){S[a.dataset.add].push(LISTS[a.dataset.add].blank());$('list-'+a.dataset.add).innerHTML=listHTML(a.dataset.add)}
+  else if(d){S[d.dataset.del].splice(+d.dataset.i,1);$('list-'+d.dataset.del).innerHTML=listHTML(d.dataset.del)}
+  else return;
+  render();save();
+});
+$('year').addEventListener('input',e=>setView(+e.target.value));
+$('tbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-t]');if(tr)setView(+tr.dataset.t)});
+$('undo').onclick=()=>{
+  clearTimeout(tmr);const cur=JSON.stringify(S);while(hist.length>1&&hist[hist.length-1]===cur)hist.pop();
+  if(hist.length&&hist[hist.length-1]!==cur){const prev=hist[hist.length-1];S=Object.assign(clone(DEF),JSON.parse(prev));renderForm();render();try{localStorage.setItem(KEY,prev)}catch(e){}status('Undone.')}else status('Nothing to undo.');
+};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.shiftKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('undo').click()}});
+$('reset').onclick=()=>{load(clone(DEF));status('Back to the spreadsheet values. Undo brings yours back.')};
+$('io').onclick=()=>{$('json').value=JSON.stringify(S,null,1);$('dlg').showModal()};
+$('closej').onclick=()=>$('dlg').close();
+$('copyj').onclick=async()=>{try{await navigator.clipboard.writeText($('json').value);$('copyj').textContent='Copied'}catch(e){$('json').select();$('copyj').textContent='Select all and copy'}setTimeout(()=>$('copyj').textContent='Copy',2000)};
+$('loadj').onclick=()=>{try{const o=JSON.parse($('json').value);if(typeof o!=='object'||!o)throw 0;
+  for(const k of ['loans','invest','capex'])if(!Array.isArray(o[k]))delete o[k];load(o);$('dlg').close();status('Loaded.')}catch(e){$('loadj').textContent='Not valid – check the text';setTimeout(()=>$('loadj').textContent='Load',2500)}};
+$('csv').onclick=async()=>{
+  const rows=[R.cols.map(c=>c[0]).join('\t'),...R.rows.slice(0,R.H).map(r=>R.cols.map(([_,k,s])=>k==='year'?r.year:((s||1)*r[k]).toFixed(2).replace('.',',')).join('\t'))].join('\n');
+  try{await navigator.clipboard.writeText(rows);$('csv').textContent='Copied – paste into Excel'}catch(e){$('csv').textContent='Copy not allowed here'}
+  setTimeout(()=>$('csv').textContent='Copy table',2500);
+};
+const ro=new ResizeObserver(()=>{if(R)['c1','c2','c3'].forEach((id,i)=>chart(id,[C1,C2,C3][i],R,R.H))});
+ro.observe($('c1'));
+legend('lg1',C1);legend('lg2',C2);legend('lg3',C3);
+renderForm();render();
+window.__calc=calc;window.__S=()=>S;
+}
+</script>
+</body>
+</html>
