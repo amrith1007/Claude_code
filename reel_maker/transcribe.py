@@ -1,26 +1,14 @@
-"""Transcribe work/raw/audio16k.wav with word timestamps -> work/raw/words.json.
-Uses NVIDIA Parakeet TDT 0.6B v2 (int8) through sherpa-onnx, on CPU."""
-import json, os
-import sherpa_onnx, soundfile as sf
+"""Transcribe a video or audio file and print words with timestamps (debug helper).
+Usage: .venv/bin/python transcribe.py INPUT [words.json]"""
+import json, os, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from reel import config, transcribe  # noqa: E402
 
-D = os.environ.get("REEL_WORK", os.path.join(os.path.dirname(os.path.abspath(__file__)), "work"))
-m = f"{D}/models/parakeet"
-rec = sherpa_onnx.OfflineRecognizer.from_transducer(
-    encoder=f"{m}/encoder.int8.onnx", decoder=f"{m}/decoder.int8.onnx", joiner=f"{m}/joiner.int8.onnx",
-    tokens=f"{m}/tokens.txt", model_type="nemo_transducer", num_threads=4)
-audio, sr = sf.read(f"{D}/raw/audio16k.wav", dtype="float32")
-s = rec.create_stream(); s.accept_waveform(sr, audio); rec.decode_stream(s)
-res = s.result
-words, cur = [], None
-for tok, st in zip(res.tokens, res.timestamps):           # tokens starting with a space begin a word
-    if tok.startswith(" ") or cur is None:
-        if cur: words.append(cur)
-        cur = dict(w=tok.strip(), s=round(st, 2))
-    else:
-        cur["w"] += tok
-if cur: words.append(cur)
-for i, w in enumerate(words):
-    w["e"] = round(words[i + 1]["s"] if i + 1 < len(words) else len(audio) / sr, 2)
-json.dump(words, open(f"{D}/raw/words.json", "w"))
-print(res.text)
-print(" ".join(f"{w['w']}@{w['s']}" for w in words))
+src = sys.argv[1]
+with tempfile.TemporaryDirectory() as d:
+    wav = os.path.join(d, "a16k.wav")
+    subprocess.run([config.FFMPEG, "-v", "error", "-y", "-i", src, "-ac", "1", "-ar", "16000", wav], check=True)
+    words = transcribe.transcribe(wav)
+if len(sys.argv) > 2:
+    json.dump(words, open(sys.argv[2], "w"))
+print(" ".join(f"{w['w']}@{w['s']:.2f}" for w in words))

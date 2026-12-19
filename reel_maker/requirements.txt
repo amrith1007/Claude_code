@@ -3,3 +3,6 @@ pillow
 mediapipe
 sherpa-onnx
 soundfile
+scipy
+pyloudnorm
+flask
