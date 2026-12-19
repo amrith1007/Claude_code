@@ -140,6 +140,8 @@ SPEED = STRIDE / CYCLE                # local units per second at scale 1
 STRING = 60.0
 COIN_R = 15.0
 OUTLINE = (0.025, 0.025, 0.03)
+POINTS = ('hip', 'neck', 'sh', 'head', 'nknee', 'nfoot', 'fknee', 'ffoot',
+          'nelb', 'nhand', 'felb', 'fhand')
 
 
 def ik2(base, target, a, b, sign):
@@ -195,13 +197,15 @@ def foot_rel(q):
     return -half + 2 * half * ease_io(u), FOOT_Y - LIFT * math.sin(math.pi * u)
 
 
-def walk_pose(p, lean=0.07, swing=0.42):
-    """Heel strikes at p = 0 (near leg) and p = 0.5 (far leg): i.e. on the beats."""
+def walk_pose(p, lean=0.07, swing=0.42, dx=(0.0, 0.0)):
+    """Heel strikes at p = 0 (near leg) and p = 0.5 (far leg): i.e. on the beats.
+    `dx` moves the near / far foot target (used to land the last step on the brink)."""
     h = WALK_H - BOB * math.cos(4 * math.pi * p)
     hip = (0.0, -h)
     P = dict(hx=0.0, hy=-h, lean=lean, head=-0.06)
-    for side, q in (('n', p), ('f', p + 0.5)):
-        P[side + 'l'] = ik2(hip, foot_rel(q), THIGH, SHIN, -1)
+    for side, q, d in (('n', p, dx[0]), ('f', p + 0.5, dx[1])):
+        fx, fy = foot_rel(q)
+        P[side + 'l'] = ik2(hip, (fx + d, fy), THIGH, SHIN, -1)
     c = math.cos(2 * math.pi * p)
     an, af = -swing * c, swing * c
     P['na'] = (an + lean, 0.25 + 0.35 * clamp(an / swing))
@@ -235,17 +239,6 @@ def front_pose(drop=0.0, arms='relaxed'):
     else:  # hands on hips, elbows out
         P['na'] = ik2(sh, (17.0, -h - 4.0), UARM, FARM, -1)
         P['fa'] = ik2(sh, (-17.0, -h - 4.0), UARM, FARM, +1)
-    return P
-
-
-def flail_pose(tt, seed):
-    a = math.sin(tt * 13.0 + seed)
-    b = math.sin(tt * 11.0 + seed * 1.7)
-    P = dict(hx=0.0, hy=-WALK_H, lean=-0.25, head=0.12)
-    P['na'] = (2.45 + 0.35 * a, 0.5)
-    P['fa'] = (-2.25 + 0.35 * b, -0.45)
-    P['nl'] = (0.55 + 0.2 * b, -1.05)
-    P['fl'] = (-0.25 + 0.2 * a, -0.6)
     return P
 
 
@@ -416,40 +409,368 @@ def build_crowd():
         x = ex + v * 2.2 - rng.uniform(0, 160 * s)
         xmin = -240 - v * DURATION
         while x > xmin:
-            crowd.append(dict(row=r, x0=x, ph=rng.choice([0.0, 0.5]),
-                              psi=rng.uniform(0, 2 * math.pi),
-                              spin=rng.uniform(1.4, 2.8) * rng.choice([1, 1, 1, -1]),
-                              shade=rng.uniform(-0.035, 0.035),
-                              fdx=rng.uniform(0.7, 1.0), seed=rng.uniform(0, 10)))
+            ph = rng.choice([0.0, 0.5])
+            psi = rng.uniform(0, 2 * math.pi)
+            rng.uniform(1.4, 2.8), rng.choice([1, 1, 1, -1])    # retired draws, kept so
+            shade = rng.uniform(-0.035, 0.035)                  # the crowd layout stays
+            rng.uniform(0.7, 1.0)                               # exactly as it was
+            crowd.append(dict(row=r, x0=x, ph=ph, psi=psi, shade=shade,
+                              seed=rng.uniform(0, 10)))
             x -= rng.uniform(155, 210) * s
     return crowd
 
 
-CROWD = build_crowd()
+# --------------------------------------------------------------------------
+# walking off the edge
+#
+# Nobody steps onto thin air: a walker's last foothold is the last footstep that
+# lands within half a step of the brink, or else the next step, shortened so it
+# lands right on the brink. The step after that finds nothing: the standing knee
+# gives way and the body topples forward over the planted foot like an inverted
+# pendulum, leaves the edge with the speed and spin it picked up, and falls
+# ballistically, arms flung up and legs running on air. The foot that pushed off
+# slides over the lip of the rock before it drops, a foot that swings against
+# the cliff face is stopped by it, and a collision guard keeps every other limb
+# (and the stick and coin) outside the rock: anything that would touch it pushes
+# the figure clear, and it never slides back in.
+# --------------------------------------------------------------------------
+HALF = STRIDE * DUTY / 2            # a foot lands this far ahead of the hip ...
+LEAD = STRIDE / 2 - HALF            # ... and is this far behind it at the next heel strike
+BRINK = 6.0                         # last foothold: foot centre this far behind the edge
+G_FALL = 2300.0                     # gravity (local units / s^2)
+TOPPLE_K = 8.0                      # pendulum stiffness while tipping over the planted foot
+BUCKLE = 26.0                       # the standing knee gives way: the hip drops this much ...
+BRACE_T = 0.22                      # ... over this long, as the other foot finds nothing
+BETA_REL = (0.45, 0.6)              # body angle over the foot when the foot leaves the edge
+KEEP = (0.12, 0.22)                 # share of the forward speed kept once airborne ...
+KEEP_AFTER = 0.1                    # ... after this long in the air (s)
+W_LATE = (0.2, 0.9)                 # slow forward tumble while falling (rad/s)
+K_SPIN = (4.0, 7.0)                 # how fast the topple spin settles into that tumble
+TRAIL_LEG = (0.95, -1.35)           # falling: the leg that pushed off swings through, knee up
+LEAD_LEG = (0.25, -0.5)             # ... the one that stepped into nothing reaches down
+                                    # (thigh angle in the world, knee bend)
+LIMB_R = LIMB / 2 + OUTL
+WALL_GAP = 3.0                      # keep falling limbs this far off the rock (world px)
+DROP_OFF = 0.08                     # the trailing foot leaves the brink over this long (s)
+SEGS = (('hip', 'neck'), ('hip', 'nknee'), ('nknee', 'nfoot'), ('hip', 'fknee'),
+        ('fknee', 'ffoot'), ('sh', 'nelb'), ('nelb', 'nhand'), ('sh', 'felb'), ('felb', 'fhand'))
+TOPPLE_DT = 1.0 / 1200
+PUSH_DT = 1.0 / 120
+FALL_SHOW = 1.6                     # seconds a fall stays visible
 
 
-def walker_geom(w, t):
-    """Returns (kind, world_x, world_feet_y, angle, J, pole_pts, coin, alpha)."""
+def rot(p, c, s_):
+    return (p[0] * c - p[1] * s_, p[0] * s_ + p[1] * c)
+
+
+def plan_fall(w):
+    """Last foothold on the brink, the moment the walker tips over it, and the topple."""
     R = ROWS[w['row']]
     s = R['s']
     v = SPEED * s
-    x = w['x0'] + v * t
-    ex = edge_x(R['feet']) + 26 * s
-    p = t / CYCLE + w['ph']
-    swing_psi = -0.10 + 0.10 * math.sin(2 * math.pi * t / BEAT + w['psi'])
-    if x <= ex:
-        J, pts, coin = rig(walk_pose(p), swing_psi, reach=1.0 if R['reach'] else 0.0)
-        return 'walk', x, R['feet'], 0.0, J, pts, coin, 1.0
-    tau = (x - ex) / v
-    te = t - tau
-    P = pose_blend(walk_pose(te / CYCLE + w['ph']), flail_pose(t, w['seed']), smooth(tau / 0.3))
-    psi = swing_psi * (1 - smooth(tau / 0.4)) + (-0.4 + 1.3 * math.sin(tau * 5 + w['seed'])) * smooth(tau / 0.4)
-    J, pts, coin = rig(P, psi, reach=(1.0 - smooth(tau / 0.25)) if R['reach'] else 0.0)
-    fx = ex + v * w['fdx'] * tau
-    fy = R['feet'] + 0.5 * 2300.0 * s * tau * tau
-    ang = w['spin'] * tau * (1.0 + 0.6 * tau)
-    alpha = 1.0 - smooth((tau - 0.45) / 0.95)
-    return 'fall', fx, fy, ang, J, pts, coin, alpha
+    step = v * BEAT                                   # one step, world units
+    brink = edge_x(R['feet']) - BRINK * s
+    # heel strike k (at k beats) plants a foot at x0 + k*step + HALF*s
+    k = math.floor((brink - HALF * s - w['x0']) / step) + 1
+    over = w['x0'] + k * step + HALF * s - brink      # how far past the brink step k would land
+    under = step - over                               # how far short of it step k-1 landed
+    if under <= step / 2:
+        pk, shift, xp = k - 1, 0.0, brink - under     # step k-1 is the last foothold: as the
+                                                      # body tips, that foot slips to the brink
+    else:
+        pk, shift, xp = k, -over, brink               # shorten step k so it lands on the brink
+    q = (pk * 0.5 + w['ph']) % 1.0
+    side = 0 if (q < 0.25 or q > 0.75) else 1         # 0 = near foot, 1 = far foot
+    t_strike = pk * BEAT
+    # it tips over once the hip is LEAD past the planted foot, or when the next
+    # step comes down on nothing, whichever is first
+    t_f = min((xp + LEAD * s - w['x0']) / v, t_strike + BEAT)
+    rng = random.Random(int(w['seed'] * 1e6) + 7919 * w['row'])
+    F = dict(side=side, shift=shift / s, t_strike=t_strike, t_f=t_f,
+             xp=xp, slip=brink - xp, beta_rel=rng.uniform(*BETA_REL), w_late=rng.uniform(*W_LATE),
+             k_spin=rng.uniform(*K_SPIN), keep=rng.uniform(*KEEP), phase=rng.uniform(0, 6.3))
+    # the walking pose at the moment the foot finds nothing
+    p_f = t_f / CYCLE + w['ph']
+    h = WALK_H - BOB * math.cos(4 * math.pi * p_f)
+    F['h'] = h
+    foot = ((xp - w['x0'] - v * t_f) / s, FOOT_Y)      # planted foot, local (hip at (0, -h))
+    d = (0.0 - foot[0], -h - foot[1])                 # planted foot -> hip
+    F['foot'] = foot
+    F['beta0'] = math.atan2(d[0], -d[1])
+    rp = math.hypot(*d)
+    om = SPEED * math.cos(F['beta0']) / rp
+    b, bs, ws = F['beta0'], [F['beta0']], [om]
+    while b < F['beta_rel'] and len(bs) < 2400:
+        om += TOPPLE_K * math.sin(b) * TOPPLE_DT
+        b += om * TOPPLE_DT
+        bs.append(b)
+        ws.append(om)
+    F['bs'], F['ws'] = bs, ws
+    F['t_rel'] = (len(bs) - 1) * TOPPLE_DT
+    # the hip at release (body frame, after the knee buckled), relative to the
+    # planted foot in the world (local units), and its velocity
+    F['hy_rel'] = -h + BUCKLE * ease_out(F['t_rel'] / BRACE_T, 2)
+    a_r = bs[-1] - F['beta0']
+    hr = rot((d[0], F['hy_rel'] - foot[1]), math.cos(a_r), math.sin(a_r))
+    F['hip_rel'] = hr
+    F['v_rel'] = (-ws[-1] * hr[1], ws[-1] * hr[0])
+    F['a_rel'], F['w_rel'] = a_r, ws[-1]
+    return F
+
+
+def topple_at(F, tau):
+    i = tau / TOPPLE_DT
+    j = min(int(i), len(F['bs']) - 2)
+    u = clamp(i - j)
+    return (lerp(F['bs'][j], F['bs'][j + 1], u) - F['beta0'],
+            lerp(F['ws'][j], F['ws'][j + 1], u))
+
+
+def fall_flail(tt, F, pitch):
+    """Falling: arms flung up and legs running on air, both set in the world
+    (whatever the body's pitch) so nothing swings back into the cliff."""
+    ph = F['phase']
+    a = math.sin(tt * 9.0 + ph)
+    b = math.sin(tt * 7.3 + 1.7 * ph)
+    c = math.sin(tt * 11.0 + 0.6 * ph)
+    P = dict(hx=0.0, hy=F['hy_rel'], lean=0.0, head=-0.28 + 0.12 * c)
+    P['na'] = (2.7 + 0.35 * a + pitch, 0.3 + 0.2 * b)
+    P['fa'] = (3.35 + 0.35 * b + pitch, 0.25 - 0.2 * a)
+    trail, lead = ('nl', 'fl') if F['side'] == 0 else ('fl', 'nl')
+    P[trail] = (TRAIL_LEG[0] + 0.22 * a + pitch, TRAIL_LEG[1] + 0.2 * b)
+    P[lead] = (LEAD_LEG[0] + 0.18 * b + pitch, LEAD_LEG[1] + 0.2 * c)
+    return P
+
+
+def brace_pose(P0, F):
+    """Tipping over the planted foot: the free leg reaches down into nothing, the
+    standing knee gives way, arms come up."""
+    free = 'fl' if F['side'] == 0 else 'nl'
+    brace = dict(P0)
+    brace['hy'] = -F['h'] + BUCKLE
+    brace['head'] = -0.18
+    brace[free] = ik2((0.0, brace['hy']), (80.0, 30.0), THIGH, SHIN, -1)
+    brace['na'] = (1.95, 0.2)
+    brace['fa'] = (2.25, 0.12)
+    return brace
+
+
+def topple_pose(P0, F, tau):
+    """Walking pose easing into the brace; the standing foot stays where it is."""
+    P = pose_blend(P0, brace_pose(P0, F), ease_out(tau / BRACE_T, 2))
+    stand = 'nl' if F['side'] == 0 else 'fl'
+    P = dict(P)
+    P[stand] = ik2((P['hx'], P['hy']), F['foot'], THIGH, SHIN, -1)
+    return P
+
+
+def walk_dx(w, t):
+    """Foot offsets that land the walker's last step on the brink."""
+    F = w.get('fall')
+    if F is None or F['shift'] == 0.0:
+        return (0.0, 0.0)
+    sw = (1 - DUTY) * CYCLE                           # the swing that ends on the brink
+    u = ease_io(seg(t, F['t_strike'] - sw, F['t_strike']))
+    d = F['shift'] * u
+    return (d, 0.0) if F['side'] == 0 else (0.0, d)
+
+
+def swing_psi(w, t):
+    """The coin swinging on its string as the walker marches."""
+    return -0.10 + 0.10 * math.sin(2 * math.pi * t / BEAT + w['psi'])
+
+
+def fall_shape(w, t):
+    """Unconstrained figure while falling: origin, then joints, stick and coin
+    relative to it (local units, already turned by the body's pitch)."""
+    F = w['fall']
+    R = ROWS[w['row']]
+    s = R['s']
+    tau = t - F['t_f']
+    P0 = walk_pose(F['t_f'] / CYCLE + w['ph'], dx=walk_dx(w, F['t_f']))
+    hip0 = (0.0, F['hy_rel'])
+    P = topple_pose(P0, F, min(tau, F['t_rel']))
+    if tau <= F['t_rel']:
+        a, _ = topple_at(F, tau)
+        c, s_ = math.cos(a), math.sin(a)
+        org = F['foot']
+        ox = F['xp'] + F['slip'] * smooth(tau / F['t_rel'])
+        oy = R['feet'] + FOOT_Y * s
+    else:
+        tr = tau - F['t_rel']
+        P, a, ox, oy = flight_frame(w, t, P)
+        c, s_ = math.cos(a), math.sin(a)
+        org = hip0
+        # Feet never go into the rock. The trailing foot slides along the floor
+        # until it has passed the brink, then drops off it; any foot that swings
+        # against the cliff face is stopped there (the leg bends instead).
+        Y, rw = R['feet'], LIMB_R * s
+        E = edge_x(Y) + WALL_GAP
+        Jt = joints(P)
+        for side in 'nf':
+            fp = Jt[side + 'foot']
+            fw = rot((fp[0] - org[0], fp[1] - org[1]), c, s_)
+            wx, wy = ox + fw[0] * s, oy + fw[1] * s
+            nx, ny = wx, wy
+            tp = F['t_pass'][side]
+            if 0.0 < tp and tr < tp + DROP_OFF:               # on the floor at the edge
+                floor = min(wy, Y - rw)
+                if tr < tp:
+                    ny = floor
+                else:
+                    ny = lerp(floor, wy, smooth((tr - tp) / DROP_OFF))
+                    nx = max(wx, E + rw)
+            elif wy > Y - rw:
+                hw = rw if wy >= Y else math.sqrt(rw * rw - (Y - wy) ** 2)
+                nx = max(wx, E + hw)
+            if (nx, ny) != (wx, wy):
+                back = rot(((nx - ox) / s, (ny - oy) / s), c, -s_)
+                P = dict(P)
+                P[side + 'l'] = ik2(hip0, (back[0] + org[0], back[1] + org[1]), THIGH, SHIN, -1)
+    # the coin's string keeps hanging (then flapping) in the world, not with the body
+    u = smooth(tau / 0.4)
+    psi = swing_psi(w, t) * (1 - u) + (-0.4 + 1.3 * math.sin(tau * 5 + w['seed'])) * u
+    J, pts, coin = rig(P, psi + a, reach=(1.0 - smooth(tau / 0.25)) if R['reach'] else 0.0)
+    J = dict(J)
+    for k in POINTS:
+        J[k] = rot((J[k][0] - org[0], J[k][1] - org[1]), c, s_)
+    pts = tuple(rot((x - org[0], y - org[1]), c, s_) for (x, y) in pts)
+    coin = rot((coin[0] - org[0], coin[1] - org[1]), c, s_)
+    return ox, oy, J, pts, coin
+
+
+def flight_frame(w, t, P):
+    """Airborne: pose (before the feet are kept off the rock), pitch and hip position."""
+    F = w['fall']
+    s = ROWS[w['row']]['s']
+    tr = t - F['t_f'] - F['t_rel']
+    a = (F['a_rel'] + F['w_late'] * tr
+         + (F['w_rel'] - F['w_late']) * (1 - math.exp(-F['k_spin'] * tr)) / F['k_spin'])
+    P = pose_blend(P, fall_flail(t, F, a), smooth(tr / 0.3))
+    tx = 0.22
+    vx, vy = F['v_rel']
+    td = max(0.0, tr - KEEP_AFTER)
+    dxl = vx * (min(tr, KEEP_AFTER) + F['keep'] * td
+                + (1 - F['keep']) * tx * (1 - math.exp(-td / tx)))
+    dyl = vy * tr + 0.5 * G_FALL * tr * tr
+    ox = F['xp'] + F['slip'] + (F['hip_rel'][0] + dxl) * s
+    oy = ROWS[w['row']]['feet'] + (FOOT_Y + F['hip_rel'][1] + dyl) * s
+    return P, a, ox, oy
+
+
+def plan_pass(w):
+    """For each foot, when it (left to itself) is first clear past the brink:
+    until then it can only slide over the floor at the top of the cliff."""
+    F = w['fall']
+    R = ROWS[w['row']]
+    s = R['s']
+    E = edge_x(R['feet']) + WALL_GAP
+    rw = LIMB_R * s
+    P0 = walk_pose(F['t_f'] / CYCLE + w['ph'], dx=walk_dx(w, F['t_f']))
+    P_rel = topple_pose(P0, F, F['t_rel'])
+    hip0 = (0.0, F['hy_rel'])
+    F['t_pass'] = {'n': 1.5, 'f': 1.5}
+    for i in range(361):
+        tr = i / 240.0
+        t = F['t_f'] + F['t_rel'] + tr
+        P, a, ox, oy = flight_frame(w, t, P_rel)
+        J = joints(P)
+        for side in 'nf':
+            if F['t_pass'][side] < 1.5:
+                continue
+            fp = J[side + 'foot']
+            fw = rot((fp[0] - hip0[0], fp[1] - hip0[1]), math.cos(a), math.sin(a))
+            if ox + fw[0] * s >= E + rw:
+                F['t_pass'][side] = tr
+        if max(F['t_pass'].values()) < 1.5:
+            break
+
+
+def rock_push(w, ox, oy, J, pts, coin):
+    """How far right the figure must move so that nothing of it is inside the cliff."""
+    R = ROWS[w['row']]
+    s = R['s']
+    Y = R['feet']
+    E = edge_x(Y) + WALL_GAP
+    need = 0.0
+
+    def test(px, py, r):
+        nonlocal need
+        wx, wy, rw = ox + px * s, oy + py * s, r * s
+        if wy > Y - 0.65 * rw:
+            need = max(need, E + rw - wx)
+
+    def line(a, b, r, n=5):
+        for i in range(n):
+            u = i / (n - 1.0)
+            test(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, r)
+
+    for a_, b_ in SEGS:
+        line(J[a_], J[b_], LIMB_R)
+    test(J['head'][0], J['head'][1], HEAD_R + OUTL)
+    p0, p1, c1, c2, p2 = pts
+    line(p0, p1, 4.3, 3)
+    for i in range(7):
+        u = i / 6.0
+        v_ = 1 - u
+        test(v_ ** 3 * p1[0] + 3 * v_ * v_ * u * c1[0] + 3 * v_ * u * u * c2[0] + u ** 3 * p2[0],
+             v_ ** 3 * p1[1] + 3 * v_ * v_ * u * c1[1] + 3 * v_ * u * u * c2[1] + u ** 3 * p2[1], 4.3)
+    line(p2, coin, 1.5, 4)
+    test(coin[0], coin[1], COIN_R + 2.0)
+    return need
+
+
+def plan_push(w):
+    """Running maximum of the push needed since the topple began (a body pushed
+    off the rock never moves back into it)."""
+    F = w['fall']
+    n = int(FALL_SHOW / PUSH_DT) + 2
+    acc, out = 0.0, []
+    for i in range(n):
+        t = F['t_f'] + i * PUSH_DT
+        acc = max(acc, rock_push(w, *fall_shape(w, t)))
+        out.append(acc)
+    F['push'] = out
+
+
+def push_at(w, t, shape):
+    F = w['fall']
+    i = (t - F['t_f']) / PUSH_DT
+    j = int(i)
+    tab = F['push']
+    if j >= len(tab) - 1:
+        base = tab[-1]
+    else:
+        base = lerp(tab[j], tab[j + 1], clamp(i - j))
+    return max(base, rock_push(w, *shape))
+
+
+CROWD = build_crowd()
+for _w in CROWD:
+    _w['fall'] = plan_fall(_w)
+    if -FALL_SHOW - 0.2 < _w['fall']['t_f'] < DURATION + 0.2:
+        plan_pass(_w)
+        plan_push(_w)
+
+
+def walker_geom(w, t):
+    """Returns (kind, world_x, world_y, J, pole_pts, coin, alpha); J, pole_pts and
+    coin are in local units relative to (world_x, world_y)."""
+    R = ROWS[w['row']]
+    s = R['s']
+    v = SPEED * s
+    F = w['fall']
+    if t < F['t_f']:
+        P = walk_pose(t / CYCLE + w['ph'], dx=walk_dx(w, t))
+        J, pts, coin = rig(P, swing_psi(w, t), reach=1.0 if R['reach'] else 0.0)
+        return 'walk', w['x0'] + v * t, R['feet'], J, pts, coin, 1.0
+    if 'push' not in F:                               # went over before the clip began
+        return 'gone', 0.0, 0.0, None, None, None, 0.0
+    tau = t - F['t_f']
+    shape = fall_shape(w, t)
+    ox, oy, J, pts, coin = shape
+    return ('fall', ox + push_at(w, t, shape), oy, J, pts, coin,
+            1.0 - smooth((tau - 0.55) / 0.95))
 
 
 def draw_rigged(ctx, J, pts, coin, body, far, pole_col, coin_b, coin_r=COIN_R,
@@ -465,7 +786,7 @@ def draw_rigged(ctx, J, pts, coin, body, far, pole_col, coin_b, coin_r=COIN_R,
 
 
 def draw_walker(ctx, w, t, alpha_mul=1.0, want='walk'):
-    kind, x, y, ang, J, pts, coin, alpha = walker_geom(w, t)
+    kind, x, y, J, pts, coin, alpha = walker_geom(w, t)
     if kind != want:
         return
     alpha *= alpha_mul
@@ -480,17 +801,13 @@ def draw_walker(ctx, w, t, alpha_mul=1.0, want='walk'):
         ctx.save()
         ctx.translate(x, y)
         ctx.scale(s, s)
-        if ang:
-            ctx.translate(0, -110)
-            ctx.rotate(ang)
-            ctx.translate(0, 110)
         draw_rigged(ctx, J, pts, coin, body, far, gray(R['pole']), R['coin'], string_from=pts[4])
         ctx.restore()
 
     if kind == 'walk':
         bbox = (x - 230 * s, y - 470 * s, 460 * s, 500 * s)
     else:
-        bbox = (x - 330 * s, y - 440 * s, 660 * s, 700 * s)
+        bbox = (x - 520 * s, y - 520 * s, 1040 * s, 1040 * s)
     with_alpha(ctx, alpha, bbox, fn)
 
 

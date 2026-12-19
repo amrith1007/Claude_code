@@ -62,6 +62,26 @@ end he follows the people he freed.
 | 10.55 s | 16 | Raises his arm: a last call to the crowd |
 | 11.2–13.2 s | 17–20 | Walks away with the people he freed; the next blindfolded walker goes over the edge; fade out |
 
+## Walking off the edge (both videos)
+
+Walkers who reach the edge fall the way a person would, and no part of them
+ever passes through the rock:
+
+- Nobody walks on air. A walker's last step always lands on the rock, at or
+  just short of the brink; a step that would land past it is shortened.
+- The next step finds nothing. The stepping foot drops below the floor line,
+  the standing knee gives way, and the body tips forward over the planted foot.
+  The body then leaves the edge with the speed it had built up and drops.
+- In the air the arms fly up and the legs run on nothing. The foot that pushed
+  off slides over the lip of the rock before it drops. A foot that swings
+  against the cliff face stops there and the knee bends instead.
+- A collision check covers every limb, the head and, in the first video, the
+  stick and coin. If anything would touch the rock, it pushes the falling figure
+  clear, and the figure never drifts back in.
+
+The settings are listed under "walking off the edge" in each script: `BRINK`,
+`BUCKLE`, `TOPPLE_K`, `BETA_REL`, `KEEP`, `TRAIL_LEG` and `LEAD_LEG`.
+
 ---
 
 ## Re-render
