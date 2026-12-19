@@ -7,9 +7,12 @@ W="${REEL_WORK:-$PWD/work}"
 mkdir -p "$W"/{fonts,models,raw,out}
 python3 -m venv .venv
 .venv/bin/pip install -q -r requirements.txt
-for w in Black ExtraBold Bold Light; do
-  curl -sfL -o "$W/fonts/Poppins-$w.ttf" "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-$w.ttf"
-done
+# Inter Display (OFL) from the official release
+if [ ! -f "$W/fonts/InterDisplay-Black.ttf" ]; then
+  tmp="$(mktemp -d)"; curl -sfL -o "$tmp/inter.zip" https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+  for w in Black ExtraBold Bold Light; do unzip -o -q -j "$tmp/inter.zip" "extras/ttf/InterDisplay-$w.ttf" -d "$W/fonts"; done
+  rm -rf "$tmp"
+fi
 curl -sfL -o "$W/models/seg2.tflite" \
   https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
 if [ ! -d "$W/models/parakeet" ]; then

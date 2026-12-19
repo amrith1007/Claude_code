@@ -20,8 +20,18 @@ Caption styles (set per phrase in `CAPS` in `render_video.py`):
 - `big`: a giant word behind the speaker (the fill is hidden where the person is, and an outline is drawn over them)
 - `tex`: a giant word drawn as a negative (it inverts the picture inside the letters)
 
-Grade (footage only; text and logo stay clean): slight desaturation with calmer
-reds, S-curve contrast, teal shadows and warm highlights, matte blacks, vignette and fine grain.
+All caption styles sit on one line (`CAP_Y`), aligned on cap height, for readability.
+
+B-roll: optional stock clips (the `BROLL` list) replace the speaker over chosen lines,
+for example a crowd on "what most people aren't" or an alarm clock on "Consistent,". They use the same
+framing and grade, and the person mask works on them too (big words go behind a boxer).
+`broll_search.py` searches and downloads Pixabay clips; it needs a key in `PIXABAY_API_KEY`.
+
+Look (footage only; text and logo stay clean): per-shot black and white points so all
+clips match, luminance-only sharpening, then a cinematic grade (calmer reds, S-curve contrast,
+teal shadows and warm highlights, matte blacks, vignette, fine grain). Encoded at CRF 14 with `-tune film`.
+
+An optional glitch burst at cuts (`GLITCH_ON`) is off by default.
 
 ## Tools
 
@@ -29,7 +39,8 @@ reds, S-curve contrast, teal shadows and warm highlights, matte blacks, vignette
 - **Python + NumPy + Pillow**: frame compositing, text, effects, grade, audio mixing
 - **sherpa-onnx + NVIDIA Parakeet TDT 0.6B**: transcription with word timestamps
 - **MediaPipe selfie multiclass segmentation**: person mask (behind-the-speaker text, head tracking)
-- **Poppins** (Google Fonts, OFL): caption font
+- **Inter Display** (rsms/inter, OFL): caption font
+- **Pixabay API**: B-roll search and download (optional)
 
 ## Usage
 
@@ -39,6 +50,8 @@ reds, S-curve contrast, teal shadows and warm highlights, matte blacks, vignette
 .venv/bin/python transcribe.py              # -> work/raw/words.json (prints words with times)
 cp my_song.wav work/song.wav                # background song (wav, 44.1 kHz)
 cp my_logo.png work/logo.png                # 1080x1920 end card
+PIXABAY_API_KEY=... .venv/bin/python broll_search.py search "boxing training"   # optional B-roll
+PIXABAY_API_KEY=... .venv/bin/python broll_search.py get 52101
 .venv/bin/python find_drop.py work/song.wav # overview: find the drop
 .venv/bin/python find_drop.py work/song.wav 79   # zoom in: first hit where bass jumps
 ```
@@ -48,6 +61,7 @@ Then edit the settings for the clip at the top of `render_video.py` and `mix_aud
 - `S0`, `S1`: in and out points of the soundbite in the source (seconds)
 - `SCUT`: when to cut from the wide shot to the close-up
 - `CAPS`: caption text, style and timing, taken from `words.json`
+- `BROLL`: (start, end, clip, clip in-point) for each B-roll shot
 - `MUSIC_DB`, `DROP_DB`: music level under the speech and on the logo
 
 ```bash
